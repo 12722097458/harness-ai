@@ -113,6 +113,22 @@ truncated=True
 
 这表示循环保护生效，没有无限调用模型。
 
+## 日志
+
+运行时会记录最小阶段信息：
+
+```text
+agent_start
+agent_step
+llm_request
+llm_response
+agent_finish
+```
+
+日志只记录模型名、地址、步骤、状态和停止原因，不记录 API Key、完整 Prompt 或完整模型回复。
+
+CLI 运行时会直接在终端看到日志。网页运行时会在启动 FastAPI 的终端看到日志。
+
 ## 下一课
 
 下一课解决这个问题：

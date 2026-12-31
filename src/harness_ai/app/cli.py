@@ -5,9 +5,11 @@ from ..config.env_file import EnvFileError, load_env_file
 from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
+from ..observability.logging import configure_logging
 
 
 def main() -> int:
+    configure_logging()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Call one real model through the minimal harness client")

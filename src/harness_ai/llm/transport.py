@@ -4,6 +4,7 @@ from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ..observability.logging import get_logger
 from .types import ModelClientError
 
 
@@ -14,6 +15,7 @@ class JsonTransport(Protocol):
 class UrlLibJsonTransport:
     def __init__(self, timeout: float = 60.0) -> None:
         self._timeout = timeout
+        self._logger = get_logger("harness_ai.llm.transport")
 
     def post(self, url: str, headers: Mapping[str, str], body: dict[str, Any]) -> dict[str, Any]:
         request = Request(
@@ -22,9 +24,11 @@ class UrlLibJsonTransport:
             headers={**headers, "Content-Type": "application/json"},
             method="POST",
         )
+        self._logger.info("llm_request model=%s url=%s", body.get("model", "-"), url)
         try:
             with urlopen(request, timeout=self._timeout) as response:
                 payload = response.read().decode("utf-8")
+                status = response.status
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise ModelClientError(f"provider returned HTTP {exc.code}: {detail}") from exc
@@ -39,4 +43,5 @@ class UrlLibJsonTransport:
             raise ModelClientError("provider returned invalid JSON") from exc
         if not isinstance(decoded, dict):
             raise ModelClientError("provider returned a non-object JSON response")
+        self._logger.info("llm_response model=%s status=%s", body.get("model", "-"), status)
         return decoded
