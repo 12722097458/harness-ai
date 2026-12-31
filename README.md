@@ -2,7 +2,7 @@
 
 这是一个问题驱动的 AI harness 学习项目。
 
-课程文档从 [`lessons/01-模型客户端.md`](lessons/01-模型客户端.md) 开始。
+课程大纲从 [`lessons/00-课程大纲.md`](lessons/00-课程大纲.md) 开始，第一课是 [`lessons/01-模型客户端.md`](lessons/01-模型客户端.md)。
 
 第 1 课只解决一个问题。如何用同一个 Python 接口调用 OpenAI 和 Anthropic。
 
