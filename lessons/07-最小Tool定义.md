@@ -83,12 +83,14 @@ steps=2
 ## 当前限制
 
 - 只有 `add` 一个 Tool
-- 只有 OpenAI Responses 当前实现了 Tool Call 协议
+- OpenAI Responses、OpenAI Chat 和 Anthropic 都有独立的 Tool 协议适配
 - 没有 Tool Registry
 - 没有参数校验
 - 没有权限判断
 - 没有 pre hook、审批和 post hook
 - 不支持异步 Tool
+
+当前页面验收使用 OpenAI Responses。三种 Provider Adapter 会把各自的 Tool Call 和 Tool Result 转换成同一套内部结构。
 
 ## 下一课
 

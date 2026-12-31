@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 from ..transport import JsonTransport
-from ..types import Message, ModelClientError, ModelResponse, ToolDefinition, Usage
+from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition, Usage
 
 
 class AnthropicClient:
@@ -13,7 +13,7 @@ class AnthropicClient:
 
     def complete(self, messages: Sequence[Message], *, max_tokens: int = 512, tools: Sequence[ToolDefinition] = ()) -> ModelResponse:
         system = [message.content for message in messages if message.role == "system"]
-        conversation = [message.as_dict() for message in messages if message.role != "system"]
+        conversation = _to_messages(messages)
         body = {
             "model": self._model,
             "max_tokens": max_tokens,
@@ -21,9 +21,19 @@ class AnthropicClient:
         }
         if system:
             body["system"] = "\n\n".join(system)
+        if tools:
+            body["tools"] = [
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "input_schema": tool.parameters,
+                }
+                for tool in tools
+            ]
         payload = self._post(body)
         text = _extract_text(payload)
-        if not text:
+        tool_calls = _tool_calls(payload)
+        if not text and not tool_calls:
             keys = ", ".join(sorted(payload.keys()))
             stop_reason = payload.get("stop_reason")
             raise ModelClientError(
@@ -37,6 +47,7 @@ class AnthropicClient:
             model=str(payload.get("model", self._model)),
             provider="anthropic",
             stop_reason=payload.get("stop_reason"),
+            tool_calls=tuple(tool_calls),
             usage=Usage(
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
@@ -72,6 +83,45 @@ def _extract_text(payload: dict) -> str:
         for block in content
         if isinstance(block, dict) and block.get("type") == "text"
     )
+
+
+def _to_messages(messages: Sequence[Message]) -> list[dict]:
+    result = []
+    for message in messages:
+        if message.role == "tool":
+            result.append({
+                "role": "user",
+                "content": [{
+                    "type": "tool_result",
+                    "tool_use_id": message.tool_call_id,
+                    "content": message.content,
+                }],
+            })
+        elif message.tool_call_id and message.tool_name:
+            result.append({
+                "role": "assistant",
+                "content": [{
+                    "type": "tool_use",
+                    "id": message.tool_call_id,
+                    "name": message.tool_name,
+                    "input": message.tool_arguments or {},
+                }],
+            })
+        else:
+            result.append(message.as_dict())
+    return result
+
+
+def _tool_calls(payload: dict) -> list[ToolCall]:
+    calls = []
+    for block in payload.get("content", []) or []:
+        if not isinstance(block, dict) or block.get("type") != "tool_use":
+            continue
+        arguments = block.get("input", {})
+        if not isinstance(arguments, dict):
+            raise ModelClientError("Anthropic tool input was not an object")
+        calls.append(ToolCall(id=str(block["id"]), name=str(block["name"]), arguments=arguments))
+    return calls
 
 
 def _int_or_none(value: object) -> int | None:
