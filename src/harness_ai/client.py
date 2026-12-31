@@ -1,0 +1,52 @@
+import os
+from dataclasses import dataclass
+from collections.abc import Sequence
+
+from .providers.anthropic import AnthropicClient
+from .providers.openai import OpenAIClient
+from .transport import UrlLibJsonTransport
+from .types import Message, ModelClientError, ModelResponse
+
+
+class ModelClient:
+    """Small stable interface shared by provider-specific clients."""
+
+    def __init__(self, provider_client: object) -> None:
+        self._provider_client = provider_client
+
+    def complete(self, messages: Sequence[Message], *, max_tokens: int = 512) -> ModelResponse:
+        complete = getattr(self._provider_client, "complete", None)
+        if complete is None:
+            raise ModelClientError("provider client does not implement complete()")
+        return complete(messages, max_tokens=max_tokens)
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    provider: str
+    api_key: str
+    base_url: str
+    model: str
+
+    @classmethod
+    def from_env(cls) -> "ModelConfig":
+        provider = os.getenv("HARNESS_PROVIDER", "").strip().lower()
+        if not provider:
+            raise ModelClientError("HARNESS_PROVIDER is required")
+        api_key = os.getenv("HARNESS_API_KEY", "").strip()
+        base_url = os.getenv("HARNESS_BASE_URL", "").strip()
+        model = os.getenv("HARNESS_MODEL", "").strip()
+        missing = [name for name, value in (("HARNESS_API_KEY", api_key), ("HARNESS_BASE_URL", base_url), ("HARNESS_MODEL", model)) if not value]
+        if missing:
+            raise ModelClientError(f"missing configuration: {', '.join(missing)}")
+        if provider not in {"openai", "anthropic"}:
+            raise ModelClientError(f"unsupported provider: {provider}")
+        return cls(provider=provider, api_key=api_key, base_url=base_url, model=model)
+
+
+def create_model_client(config: ModelConfig | None = None) -> ModelClient:
+    config = config or ModelConfig.from_env()
+    transport = UrlLibJsonTransport()
+    if config.provider == "openai":
+        return ModelClient(OpenAIClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
+    return ModelClient(AnthropicClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))

@@ -1,0 +1,31 @@
+import argparse
+import sys
+
+from .client import create_model_client
+from .env_file import load_env_file
+from .types import Message, ModelClientError
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Call one real model through the minimal harness client")
+    parser.add_argument("prompt")
+    parser.add_argument("--env-file", type=str)
+    parser.add_argument("--max-tokens", type=int, default=256)
+    args = parser.parse_args()
+    if args.env_file:
+        load_env_file(args.env_file)
+    try:
+        client = create_model_client()
+        response = client.complete([Message(role="user", content=args.prompt)], max_tokens=args.max_tokens)
+    except ModelClientError as exc:
+        print(f"模型调用失败：{exc}")
+        return 1
+    print(response.text)
+    print(f"[provider={response.provider} model={response.model} usage={response.usage}]")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
