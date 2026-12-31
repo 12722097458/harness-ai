@@ -4,6 +4,8 @@
 
 课程大纲从 [`lessons/00-课程大纲.md`](lessons/00-课程大纲.md) 开始，第一课是 [`lessons/01-模型客户端.md`](lessons/01-模型客户端.md)。
 
+当前支持三种模型协议入口：`openai`、`openai_responses` 和 `anthropic`。
+
 第 1 课只解决一个问题。如何用同一个 Python 接口调用 OpenAI 和 Anthropic。
 
 当前范围：
