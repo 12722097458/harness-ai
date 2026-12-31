@@ -22,7 +22,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1)
+    message: str = Field(min_length=1)
 
 
 app = FastAPI(title="harness-ai lesson 01")
@@ -45,8 +45,10 @@ async def index() -> FileResponse:
 async def chat(request: ChatRequest) -> dict[str, object]:
     try:
         _load_local_config()
-        messages = [Message(role=item.role, content=item.content) for item in request.messages]
-        response = create_model_client().complete(messages, max_tokens=512)
+        response = create_model_client().complete(
+            [Message(role="user", content=request.message)],
+            max_tokens=512,
+        )
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {
