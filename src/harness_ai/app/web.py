@@ -58,6 +58,62 @@ async def get_session(
     return {"messages": [message.as_dict() for message in session.messages]}
 
 
+def _session_summary(session) -> dict[str, object]:
+    title = next(
+        (message.content for message in session.messages if message.role == "user"),
+        "新会话",
+    )
+    return {
+        "id": session.id,
+        "title": title[:32],
+        "message_count": len(session.messages),
+    }
+
+
+@app.get("/sessions")
+async def list_sessions(
+    response: Response,
+    harness_session_id: str | None = Cookie(default=None),
+) -> dict[str, object]:
+    current = session_store.get_or_create(harness_session_id)
+    response.set_cookie("harness_session_id", current.id, httponly=True, samesite="lax")
+    return {
+        "current_id": current.id,
+        "sessions": [_session_summary(session) for session in session_store.list_sessions()],
+    }
+
+
+@app.post("/sessions")
+async def create_session(response: Response) -> dict[str, object]:
+    session = session_store.create()
+    response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
+    return _session_summary(session)
+
+
+@app.post("/sessions/{session_id}/select")
+async def select_session(session_id: str, response: Response) -> dict[str, object]:
+    session = session_store.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
+    return {"messages": [message.as_dict() for message in session.messages]}
+
+
+@app.delete("/sessions/{session_id}")
+async def delete_session(
+    session_id: str,
+    response: Response,
+    harness_session_id: str | None = Cookie(default=None),
+) -> dict[str, object]:
+    if not session_store.delete(session_id):
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session_id == harness_session_id:
+        replacement = session_store.create()
+        response.set_cookie("harness_session_id", replacement.id, httponly=True, samesite="lax")
+        return {"current_id": replacement.id, "messages": []}
+    return {"current_id": harness_session_id, "messages": []}
+
+
 @app.post("/chat")
 async def chat(
     request: ChatRequest,

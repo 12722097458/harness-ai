@@ -35,6 +35,35 @@ class SessionStore:
         self._sessions[session.id] = session
         return session
 
+    def create(self) -> Session:
+        session = Session()
+        self.save(session)
+        return session
+
+    def get(self, session_id: str | None) -> Session | None:
+        if not session_id or not SESSION_ID.fullmatch(session_id):
+            return None
+        return self.get_or_create(session_id)
+
+    def list_sessions(self) -> list[Session]:
+        sessions = {path.stem: self._load(path.stem) for path in self._root.glob("*.json")}
+        sessions.update(self._sessions)
+        return sorted(
+            (session for session in sessions.values() if session is not None),
+            key=lambda session: (len(session.messages), session.id),
+            reverse=True,
+        )
+
+    def delete(self, session_id: str) -> bool:
+        if not SESSION_ID.fullmatch(session_id):
+            return False
+        self._sessions.pop(session_id, None)
+        target = self._root / f"{session_id}.json"
+        if not target.exists():
+            return False
+        target.unlink()
+        return True
+
     def save(self, session: Session) -> None:
         if not SESSION_ID.fullmatch(session.id):
             raise ValueError("invalid session id")

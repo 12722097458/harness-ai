@@ -1,4 +1,6 @@
 const messagesEl = document.querySelector('#messages');
+const sessionsEl = document.querySelector('#sessions');
+const newSessionEl = document.querySelector('#new-session');
 const inputEl = document.querySelector('#input');
 const maxTokensEl = document.querySelector('#max-tokens');
 const contextWindowEl = document.querySelector('#context-window');
@@ -22,6 +24,52 @@ async function loadSession() {
   }
 }
 
+function clearMessages() {
+  messagesEl.innerHTML = '';
+}
+
+async function loadSessions() {
+  const response = await fetch('/sessions');
+  const data = await response.json();
+  sessionsEl.innerHTML = '';
+  for (const session of data.sessions) {
+    const row = document.createElement('div');
+    row.className = `session-row${session.id === data.current_id ? ' active' : ''}`;
+    const select = document.createElement('button');
+    select.className = 'session-select';
+    select.textContent = `${session.title} (${session.message_count})`;
+    select.onclick = async () => {
+      const selected = await fetch(`/sessions/${session.id}/select`, { method: 'POST' });
+      const selectedData = await selected.json();
+      clearMessages();
+      for (const message of selectedData.messages) appendMessage(message.role, message.content);
+      await loadSessions();
+    };
+    const remove = document.createElement('button');
+    remove.className = 'session-delete';
+    remove.textContent = '删';
+    remove.onclick = async () => {
+      const deleted = await fetch(`/sessions/${session.id}`, { method: 'DELETE' });
+      const deletedData = await deleted.json();
+      if (deleted.ok) {
+        clearMessages();
+        for (const message of deletedData.messages || []) appendMessage(message.role, message.content);
+        await loadSession();
+        await loadSessions();
+      }
+    };
+    row.append(select, remove);
+    sessionsEl.append(row);
+  }
+}
+
+newSessionEl.onclick = async () => {
+  await fetch('/sessions', { method: 'POST' });
+  clearMessages();
+  statusEl.textContent = '已新建对话';
+  await loadSessions();
+};
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const text = inputEl.value.trim();
@@ -44,6 +92,7 @@ form.addEventListener('submit', async (event) => {
     appendMessage('assistant', data.text);
     const context = data.context;
     statusEl.textContent = `${data.provider} · ${data.model} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
+    await loadSessions();
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;
   }
@@ -51,4 +100,8 @@ form.addEventListener('submit', async (event) => {
 
 loadSession().catch((error) => {
   statusEl.textContent = `加载 Session 失败：${error.message}`;
+});
+
+loadSessions().catch((error) => {
+  statusEl.textContent = `加载会话列表失败：${error.message}`;
 });

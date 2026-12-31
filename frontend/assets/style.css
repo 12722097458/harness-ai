@@ -1,4 +1,6 @@
 body { margin: 0; background: #f4f5f7; color: #202124; font: 16px/1.6 system-ui, sans-serif; }
+.layout { display: flex; gap: 20px; max-width: 1040px; margin: 40px auto; padding: 0 20px; }
+aside { width: 210px; }
 main { max-width: 760px; margin: 40px auto; padding: 0 20px; }
 h1 { font-size: 24px; }
 #messages { min-height: 360px; padding: 16px; background: white; border: 1px solid #d9dce1; border-radius: 8px; }
@@ -11,3 +13,8 @@ label { display: flex; align-items: center; gap: 4px; }
 input { width: 72px; padding: 8px; }
 button { width: 88px; }
 #status { color: #5f6368; font-size: 13px; margin-top: 8px; }
+#new-session { width: 100%; padding: 10px; }
+.session-row { display: flex; gap: 4px; margin-top: 8px; }
+.session-row.active .session-select { background: #dbe8ff; }
+.session-select { flex: 1; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.session-delete { width: 32px; }
