@@ -94,7 +94,7 @@ PowerShell 中先设置变量：
 
 ```powershell
 $env:DEEPSEEK_API_KEY = "你的 Key"
-.\start.ps1 "只回答：环境变量引用成功"
+.\start-web.ps1
 ```
 
 变量未设置时，启动会直接报错，不会把 `$DEEPSEEK_API_KEY` 字面量发送给模型服务。
