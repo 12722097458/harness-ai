@@ -17,7 +17,7 @@ from ..state.session_store import SessionStore
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND_ROOT = PROJECT_ROOT / "frontend"
-session_store = SessionStore()
+session_store = SessionStore(PROJECT_ROOT / ".data" / "sessions")
 configure_logging(os.getenv("HARNESS_LOG_LEVEL", "INFO"))
 
 
@@ -74,6 +74,7 @@ async def chat(
             context_window=request.context_window,
         )
         session.messages.append(Message(role="assistant", content=run.response.text))
+        session_store.save(session)
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
