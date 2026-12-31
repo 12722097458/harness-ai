@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from collections.abc import Sequence
 
 from .providers.anthropic import AnthropicClient
-from .providers.openai import OpenAIClient
+from .providers.openai_chat import OpenAIChatClient
 from .providers.openai_responses import OpenAIResponsesClient
 from .transport import UrlLibJsonTransport
 from .types import Message, ModelClientError, ModelResponse
@@ -40,7 +40,7 @@ class ModelConfig:
         missing = [name for name, value in (("HARNESS_API_KEY", api_key), ("HARNESS_BASE_URL", base_url), ("HARNESS_MODEL", model)) if not value]
         if missing:
             raise ModelClientError(f"missing configuration: {', '.join(missing)}")
-        if provider not in {"openai", "openai_responses", "anthropic"}:
+        if provider not in {"openai", "openai_chat", "openai_responses", "anthropic"}:
             raise ModelClientError(f"unsupported provider: {provider}")
         return cls(provider=provider, api_key=api_key, base_url=base_url, model=model)
 
@@ -48,8 +48,8 @@ class ModelConfig:
 def create_model_client(config: ModelConfig | None = None) -> ModelClient:
     config = config or ModelConfig.from_env()
     transport = UrlLibJsonTransport()
-    if config.provider == "openai":
-        return ModelClient(OpenAIClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
+    if config.provider in {"openai", "openai_chat"}:
+        return ModelClient(OpenAIChatClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
     if config.provider == "openai_responses":
         return ModelClient(OpenAIResponsesClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
     return ModelClient(AnthropicClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))

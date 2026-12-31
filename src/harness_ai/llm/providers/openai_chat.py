@@ -4,7 +4,7 @@ from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, Usage
 
 
-class OpenAIClient:
+class OpenAIChatClient:
     def __init__(self, *, api_key: str, base_url: str, model: str, transport: JsonTransport) -> None:
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
@@ -26,12 +26,12 @@ class OpenAIClient:
             choice = payload["choices"][0]
             text = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise ModelClientError("OpenAI response did not contain choices[0].message.content") from exc
+            raise ModelClientError("OpenAI Chat response did not contain choices[0].message.content") from exc
         usage = payload.get("usage") or {}
         return ModelResponse(
             text=str(text),
             model=str(payload.get("model", self._model)),
-            provider="openai",
+            provider="openai_chat",
             stop_reason=choice.get("finish_reason"),
             usage=Usage(
                 input_tokens=_int_or_none(usage.get("prompt_tokens")),

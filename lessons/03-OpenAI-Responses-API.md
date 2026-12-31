@@ -23,7 +23,7 @@ Anthropic        → content[type=text]
 ## 代码位置
 
 ```text
-src/harness_ai/llm/providers/openai.py
+src/harness_ai/llm/providers/openai_chat.py
 src/harness_ai/llm/providers/openai_responses.py
 src/harness_ai/llm/providers/anthropic.py
 src/harness_ai/llm/client.py
