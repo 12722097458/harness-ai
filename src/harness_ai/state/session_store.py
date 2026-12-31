@@ -14,6 +14,7 @@ SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 class Session:
     id: str = field(default_factory=lambda: uuid4().hex)
     messages: list[Message] = field(default_factory=list)
+    loaded_tools: list[str] = field(default_factory=list)
 
 
 class SessionStore:
@@ -70,6 +71,7 @@ class SessionStore:
         payload = {
             "id": session.id,
             "messages": [message.as_dict() for message in session.messages],
+            "loaded_tools": session.loaded_tools,
         }
         target = self._root / f"{session.id}.json"
         temporary = target.with_suffix(".json.tmp")
@@ -92,4 +94,7 @@ class SessionStore:
             ]
         except (OSError, json.JSONDecodeError, KeyError, TypeError):
             return None
-        return Session(id=session_id, messages=messages)
+        loaded_tools = payload.get("loaded_tools", [])
+        if not isinstance(loaded_tools, list) or not all(isinstance(name, str) for name in loaded_tools):
+            loaded_tools = []
+        return Session(id=session_id, messages=messages, loaded_tools=loaded_tools)

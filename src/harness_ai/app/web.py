@@ -13,7 +13,7 @@ from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
 from ..state.session_store import SessionStore
-from ..tools.registry import get_all_tools
+from ..tools.registry import get_tool_registry
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -56,7 +56,10 @@ async def get_session(
 ) -> dict[str, object]:
     session = session_store.get_or_create(harness_session_id)
     response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
-    return {"messages": [message.as_dict() for message in session.messages]}
+    return {
+        "messages": [message.as_dict() for message in session.messages],
+        "loaded_tools": session.loaded_tools,
+    }
 
 
 def _session_summary(session) -> dict[str, object]:
@@ -68,6 +71,7 @@ def _session_summary(session) -> dict[str, object]:
         "id": session.id,
         "title": title[:32],
         "message_count": len(session.messages),
+        "loaded_tools": session.loaded_tools,
     }
 
 
@@ -97,7 +101,10 @@ async def select_session(session_id: str, response: Response) -> dict[str, objec
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
-    return {"messages": [message.as_dict() for message in session.messages]}
+    return {
+        "messages": [message.as_dict() for message in session.messages],
+        "loaded_tools": session.loaded_tools,
+    }
 
 
 @app.delete("/sessions/{session_id}")
@@ -125,14 +132,16 @@ async def chat(
         _load_local_config()
         session = session_store.get_or_create(harness_session_id)
         session.messages.append(Message(role="user", content=request.message))
-        available_tools = get_all_tools()
+        registry = get_tool_registry()
         run = AgentLoop(create_model_client()).run(
             session.messages,
             max_tokens=request.max_tokens,
             context_window=request.context_window,
-            tools=available_tools,
+            registry=registry,
+            loaded_tool_names=session.loaded_tools,
         )
         session.messages.append(Message(role="assistant", content=run.response.text))
+        session.loaded_tools = list(run.loaded_tools)
         session_store.save(session)
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -144,7 +153,9 @@ async def chat(
         "steps": run.steps,
         "truncated": run.truncated,
         "tools": list(run.tool_calls),
-        "available_tools": [tool.name for tool in available_tools],
+        "available_tools": list(run.visible_tools),
+        "loaded_tools": list(run.loaded_tools),
+        "loaded_this_run": list(run.loaded_this_run),
         "context": {
             "input_tokens": run.context_budget.input_tokens if run.context_budget else None,
             "requested_output_tokens": run.context_budget.requested_output_tokens if run.context_budget else None,

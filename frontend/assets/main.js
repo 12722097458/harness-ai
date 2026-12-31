@@ -92,7 +92,9 @@ form.addEventListener('submit', async (event) => {
     appendMessage('assistant', data.text);
     const context = data.context;
     const tools = Array.isArray(data.tools) ? data.tools : [];
-    statusEl.textContent = `${data.provider} · ${data.model} · available=${(data.available_tools || []).join(',') || '-'} · called=${tools.join(',') || '-'} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
+    const loaded = Array.isArray(data.loaded_tools) ? data.loaded_tools : [];
+    const loadedThisRun = Array.isArray(data.loaded_this_run) ? data.loaded_this_run : [];
+    statusEl.textContent = `${data.provider} · ${data.model} · visible=${(data.available_tools || []).join(',') || '-'} · loaded=${loaded.join(',') || '-'} · loaded_now=${loadedThisRun.join(',') || '-'} · called=${tools.join(',') || '-'} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
     await loadSessions();
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;

@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from ..llm.client import ModelClient
 from ..llm.types import Message, ModelResponse
 from ..observability.logging import get_logger
+from ..tools.registry import ToolRegistry
 from .context.token_estimation import ContextBudget, plan_context
 from .tool import Tool
 
@@ -19,6 +20,9 @@ class AgentRun:
     truncated: bool = False
     context_budget: ContextBudget | None = None
     tool_calls: tuple[str, ...] = ()
+    visible_tools: tuple[str, ...] = ()
+    loaded_tools: tuple[str, ...] = ()
+    loaded_this_run: tuple[str, ...] = ()
 
 
 class AgentLoop:
@@ -34,8 +38,21 @@ class AgentLoop:
         max_steps: int = 4,
         context_window: int = 4096,
         tools: Sequence[Tool] = (),
+        registry: ToolRegistry | None = None,
+        loaded_tool_names: Sequence[str] = (),
     ) -> AgentRun:
         history = list(messages)
+        active_tools = list(tools)
+        loaded_names: list[str] = []
+        loaded_this_run: list[str] = []
+        if registry is not None:
+            loaded, _ = registry.resolve_names(loaded_tool_names)
+            loaded_names = list(loaded)
+            active_tools = list(registry.resident())
+            active_tools.extend(
+                tool for tool in registry.all() if tool.name in loaded and tool.name not in {item.name for item in active_tools}
+            )
+            history.insert(0, Message(role="system", content=registry.instructions(loaded_names)))
         last_response: ModelResponse | None = None
         last_text_response: ModelResponse | None = None
         last_budget: ContextBudget | None = None
@@ -58,7 +75,7 @@ class AgentLoop:
             response = self._client.complete(
                 history,
                 max_tokens=budget.output_tokens,
-                tools=[tool.definition() for tool in tools],
+                tools=[tool.definition() for tool in active_tools],
             )
             self._logger.info("agent_step step=%s stop_reason=%s", step, response.stop_reason or "-")
             last_response = response
@@ -67,7 +84,7 @@ class AgentLoop:
             if response.stop_reason not in CONTINUE_STOP_REASONS:
                 if response.tool_calls:
                     for tool_call in response.tool_calls:
-                        tool = next((item for item in tools if item.name == tool_call.name), None)
+                        tool = next((item for item in active_tools if item.name == tool_call.name), None)
                         if tool is None:
                             raise RuntimeError(f"unknown tool: {tool_call.name}")
                         used_tools.append(tool.name)
@@ -79,7 +96,35 @@ class AgentLoop:
                             tool_name=tool_call.name,
                             tool_arguments=tool_call.arguments,
                         ))
-                        result = tool.execute_sync(tool_call.arguments)
+                        if registry is not None and tool.name == "load_tools":
+                            requested = tool_call.arguments.get("names", [])
+                            if not isinstance(requested, list) or not all(isinstance(name, str) for name in requested):
+                                result = "加载失败：names 必须是字符串数组"
+                            else:
+                                names, unknown = registry.resolve_names(requested)
+                                fresh = [name for name in names if name not in loaded_names]
+                                loaded_names.extend(fresh)
+                                loaded_this_run.extend(fresh)
+                                active_tools.extend(
+                                    tool for tool in registry.all()
+                                    if tool.name in fresh and tool.name not in {item.name for item in active_tools}
+                                )
+                                result_parts = []
+                                if fresh:
+                                    result_parts.append(f"已加载工具：{', '.join(fresh)}。下一轮可以调用。")
+                                if unknown:
+                                    result_parts.append(f"不存在的工具：{', '.join(unknown)}。")
+                                if not result_parts:
+                                    result_parts.append("没有新工具被加载。")
+                                result = " ".join(result_parts)
+                                self._logger.info(
+                                    "tool_load requested=%s loaded=%s unknown=%s",
+                                    requested,
+                                    fresh,
+                                    unknown,
+                                )
+                        else:
+                            result = tool.execute_sync(tool_call.arguments)
                         self._logger.info("tool_result name=%s result=%s", tool.name, result)
                         history.append(Message(
                             role="tool",
@@ -94,6 +139,9 @@ class AgentLoop:
                     steps=step,
                     context_budget=budget,
                     tool_calls=tuple(used_tools),
+                    visible_tools=tuple(tool.name for tool in active_tools),
+                    loaded_tools=tuple(loaded_names),
+                    loaded_this_run=tuple(loaded_this_run),
                 )
             history.append(Message(role="assistant", content=response.text))
             if step < max_steps:
@@ -108,4 +156,7 @@ class AgentLoop:
             truncated=True,
             context_budget=last_budget,
             tool_calls=tuple(used_tools),
+            visible_tools=tuple(tool.name for tool in active_tools),
+            loaded_tools=tuple(loaded_names),
+            loaded_this_run=tuple(loaded_this_run),
         )

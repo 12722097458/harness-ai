@@ -6,7 +6,7 @@ from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
-from ..tools.registry import get_all_tools
+from ..tools.registry import get_tool_registry
 
 
 def main() -> int:
@@ -23,18 +23,18 @@ def main() -> int:
         if args.env_file:
             load_env_file(args.env_file)
         client = create_model_client()
-        available_tools = get_all_tools()
+        registry = get_tool_registry()
         run = AgentLoop(client).run(
             [Message(role="user", content=args.prompt)],
             max_tokens=args.max_tokens,
             context_window=args.context_window,
-            tools=available_tools,
+            registry=registry,
         )
     except (EnvFileError, ModelClientError) as exc:
         print(f"模型调用失败：{exc}")
         return 1
     print(run.response.text)
-    print(f"[provider={run.response.provider} model={run.response.model} available_tools={[tool.name for tool in available_tools]} steps={run.steps} truncated={run.truncated} context={run.context_budget} usage={run.response.usage}]")
+    print(f"[provider={run.response.provider} model={run.response.model} visible_tools={list(run.visible_tools)} loaded_tools={list(run.loaded_tools)} called={list(run.tool_calls)} steps={run.steps} truncated={run.truncated} context={run.context_budget} usage={run.response.usage}]")
     return 0
 
 
