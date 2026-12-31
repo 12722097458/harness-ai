@@ -1,9 +1,9 @@
 import argparse
 import sys
 
-from .client import create_model_client
-from .env_file import load_env_file
-from .types import Message, ModelClientError
+from ..config.env_file import load_env_file
+from ..llm.client import create_model_client
+from ..llm.types import Message, ModelClientError
 
 
 def main() -> int:

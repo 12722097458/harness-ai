@@ -9,7 +9,7 @@ description = "Step-by-step AI harness learning project"
 requires-python = ">=3.12"
 
 [project.scripts]
-harness-chat = "harness_ai.cli:main"
+harness-chat = "harness_ai.app.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

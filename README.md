@@ -49,7 +49,7 @@ HARNESS_MODEL=...
 
 ```powershell
 python -m pip install -e .
-python -m harness_ai.cli --env-file C:\path\to\.env "用一句话介绍 Agent harness"
+python -m harness_ai.app.cli --env-file C:\path\to\.env "用一句话介绍 Agent harness"
 ```
 
 ## 启动
@@ -62,7 +62,7 @@ $env:HARNESS_PROVIDER = "openai"
 $env:HARNESS_API_KEY = "你的 API Key"
 $env:HARNESS_BASE_URL = "https://api.openai.com/v1"
 $env:HARNESS_MODEL = "你的模型名"
-python -m harness_ai.cli --max-tokens 256 "用一句话介绍 Agent harness"
+python -m harness_ai.app.cli --max-tokens 256 "用一句话介绍 Agent harness"
 ```
 
 切换 Anthropic：
@@ -72,13 +72,13 @@ $env:HARNESS_PROVIDER = "anthropic"
 $env:HARNESS_API_KEY = "你的 API Key"
 $env:HARNESS_BASE_URL = "https://api.anthropic.com"
 $env:HARNESS_MODEL = "你的模型名"
-python -m harness_ai.cli --max-tokens 256 "用一句话介绍 Agent harness"
+python -m harness_ai.app.cli --max-tokens 256 "用一句话介绍 Agent harness"
 ```
 
 也可以从现有环境文件读取配置：
 
 ```powershell
-python -m harness_ai.cli --env-file C:\path\to\.env --max-tokens 256 "用一句话介绍 Agent harness"
+python -m harness_ai.app.cli --env-file C:\path\to\.env --max-tokens 256 "用一句话介绍 Agent harness"
 ```
 
 ## 第 1 课验收
