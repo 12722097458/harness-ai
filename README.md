@@ -4,7 +4,7 @@
 
 课程大纲从 [`lessons/00-课程大纲.md`](lessons/00-课程大纲.md) 开始，第一课是 [`lessons/01-模型客户端.md`](lessons/01-模型客户端.md)。
 
-当前支持三种模型协议入口：`openai`（Chat Completions）、`openai_responses` 和 `anthropic`。
+当前支持三种模型协议入口：`openai_chat`、`openai_responses` 和 `anthropic`。
 
 第 1 课只解决一个问题。如何用同一个 Python 接口调用 OpenAI 和 Anthropic。
 
@@ -23,7 +23,7 @@
 可以直接设置环境变量：
 
 ```powershell
-$env:HARNESS_PROVIDER = "openai"
+$env:HARNESS_PROVIDER = "openai_chat"
 $env:HARNESS_API_KEY = "..."
 $env:HARNESS_BASE_URL = "https://api.openai.com/v1"
 $env:HARNESS_MODEL = "gpt-4o-mini"
@@ -34,7 +34,7 @@ $env:HARNESS_MODEL = "gpt-4o-mini"
 OpenAI 配置：
 
 ```text
-HARNESS_PROVIDER=openai
+HARNESS_PROVIDER=openai_chat
 HARNESS_API_KEY=...
 HARNESS_BASE_URL=https://api.openai.com/v1
 HARNESS_MODEL=...
@@ -62,7 +62,7 @@ python -m harness_ai.app.cli --env-file C:\path\to\.env "用一句话介绍 Agen
 
 ```powershell
 python -m pip install -e .
-$env:HARNESS_PROVIDER = "openai"
+$env:HARNESS_PROVIDER = "openai_chat"
 $env:HARNESS_API_KEY = "你的 API Key"
 $env:HARNESS_BASE_URL = "https://api.openai.com/v1"
 $env:HARNESS_MODEL = "你的模型名"
@@ -115,7 +115,7 @@ $env:DEEPSEEK_API_KEY = "你的 Key"
 
 1. 终端输出模型的文本回答。
 2. 输出末尾包含 provider、model 和 usage。
-3. 将 `HARNESS_PROVIDER` 从 `openai` 改成 `anthropic` 后，调用入口不变。
+3. 将 `HARNESS_PROVIDER` 从 `openai_chat` 改成 `anthropic` 后，调用入口不变。
 4. 修改错误的 API Key 时，终端显示模型调用失败，而不是暴露密钥或完整响应。
 
 ## 最小对话框
