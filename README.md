@@ -52,10 +52,46 @@ python -m pip install -e .
 python -m harness_ai.cli --env-file C:\path\to\.env "用一句话介绍 Agent harness"
 ```
 
+## 启动
+
+在 PowerShell 中执行：
+
+```powershell
+python -m pip install -e .
+$env:HARNESS_PROVIDER = "openai"
+$env:HARNESS_API_KEY = "你的 API Key"
+$env:HARNESS_BASE_URL = "https://api.openai.com/v1"
+$env:HARNESS_MODEL = "你的模型名"
+python -m harness_ai.cli --max-tokens 256 "用一句话介绍 Agent harness"
+```
+
+切换 Anthropic：
+
+```powershell
+$env:HARNESS_PROVIDER = "anthropic"
+$env:HARNESS_API_KEY = "你的 API Key"
+$env:HARNESS_BASE_URL = "https://api.anthropic.com"
+$env:HARNESS_MODEL = "你的模型名"
+python -m harness_ai.cli --max-tokens 256 "用一句话介绍 Agent harness"
+```
+
+也可以从现有环境文件读取配置：
+
+```powershell
+python -m harness_ai.cli --env-file C:\path\to\.env --max-tokens 256 "用一句话介绍 Agent harness"
+```
+
 ## 第 1 课验收
 
 ```text
 同一个 `ModelClient.complete()` 调用
 可以通过 provider 配置切换 OpenAI 和 Anthropic
 并返回统一的 ModelResponse
+
+人工验收时应看到：
+
+1. 终端输出模型的文本回答。
+2. 输出末尾包含 provider、model 和 usage。
+3. 将 `HARNESS_PROVIDER` 从 `openai` 改成 `anthropic` 后，调用入口不变。
+4. 修改错误的 API Key 时，终端显示模型调用失败，而不是暴露密钥或完整响应。
 ```
