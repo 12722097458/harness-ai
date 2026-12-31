@@ -21,35 +21,18 @@ class AnthropicClient:
         }
         if system:
             body["system"] = "\n\n".join(system)
-        payload = self._transport.post(
-            f"{self._base_url}/v1/messages",
-            {
-                "x-api-key": self._api_key,
-                "anthropic-version": "2023-06-01",
-            },
-            body,
-        )
-        if payload.get("error"):
-            error = payload["error"]
-            detail = error.get("message") if isinstance(error, dict) else str(error)
-            raise ModelClientError(f"Anthropic provider error: {detail}")
-        try:
-            content = payload["content"]
-            if isinstance(content, str):
-                text = content
-            else:
-                text = "".join(
-                    block.get("text", "")
-                    for block in content
-                    if isinstance(block, dict) and block.get("type") == "text"
-                )
-                if not text:
-                    raise ValueError("no text content block")
-        except (KeyError, IndexError, StopIteration, TypeError) as exc:
-            raise ModelClientError("Anthropic response did not contain a text content block") from exc
-        except ValueError as exc:
+        payload = self._post(body)
+        text = _extract_text(payload)
+        if not text and payload.get("stop_reason") == "max_tokens" and max_tokens < 2048:
+            body["max_tokens"] = max(max_tokens * 4, 1024)
+            payload = self._post(body)
+            text = _extract_text(payload)
+        if not text:
             keys = ", ".join(sorted(payload.keys()))
-            raise ModelClientError(f"Anthropic response contained no text content block; keys={keys}") from exc
+            stop_reason = payload.get("stop_reason")
+            raise ModelClientError(
+                f"Anthropic response contained no text content block; stop_reason={stop_reason}; keys={keys}"
+            )
         usage = payload.get("usage") or {}
         input_tokens = _int_or_none(usage.get("input_tokens"))
         output_tokens = _int_or_none(usage.get("output_tokens"))
@@ -64,6 +47,34 @@ class AnthropicClient:
                 cached_tokens=_int_or_none(usage.get("cache_read_input_tokens")),
             ),
         )
+
+    def _post(self, body: dict[str, object]) -> dict:
+        payload = self._transport.post(
+            f"{self._base_url}/v1/messages",
+            {
+                "x-api-key": self._api_key,
+                "anthropic-version": "2023-06-01",
+            },
+            body,
+        )
+        if payload.get("error"):
+            error = payload["error"]
+            detail = error.get("message") if isinstance(error, dict) else str(error)
+            raise ModelClientError(f"Anthropic provider error: {detail}")
+        return payload
+
+
+def _extract_text(payload: dict) -> str:
+    content = payload.get("content")
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "".join(
+        block.get("text", "")
+        for block in content
+        if isinstance(block, dict) and block.get("type") == "text"
+    )
 
 
 def _int_or_none(value: object) -> int | None:
