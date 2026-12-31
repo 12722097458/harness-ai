@@ -105,6 +105,7 @@ $env:DEEPSEEK_API_KEY = "你的 Key"
 同一个 `ModelClient.complete()` 调用
 可以通过 provider 配置切换 OpenAI 和 Anthropic
 并返回统一的 ModelResponse
+```
 
 人工验收时应看到：
 
@@ -112,4 +113,26 @@ $env:DEEPSEEK_API_KEY = "你的 Key"
 2. 输出末尾包含 provider、model 和 usage。
 3. 将 `HARNESS_PROVIDER` 从 `openai` 改成 `anthropic` 后，调用入口不变。
 4. 修改错误的 API Key 时，终端显示模型调用失败，而不是暴露密钥或完整响应。
+
+## 最小对话框
+
+启动：
+
+```powershell
+.\start-web.ps1
+```
+
+然后打开：
+
+```text
+http://127.0.0.1:8000
+```
+
+当前页面只做三件事：显示消息、提交完整消息历史、显示模型回复。此阶段还没有 Tool、WebSocket、流式输出和 Session 持久化。
+
+前后端目录分开：
+
+```text
+frontend/                 页面、脚本和样式
+src/harness_ai/app/web.py HTTP API 和静态文件服务
 ```
