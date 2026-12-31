@@ -48,6 +48,7 @@ HARNESS_MODEL=...
 运行：
 
 ```powershell
+python -m pip install -e .
 python -m harness_ai.cli --env-file C:\path\to\.env "用一句话介绍 Agent harness"
 ```
 
