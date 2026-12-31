@@ -1,6 +1,7 @@
 const messagesEl = document.querySelector('#messages');
 const inputEl = document.querySelector('#input');
 const maxTokensEl = document.querySelector('#max-tokens');
+const contextWindowEl = document.querySelector('#context-window');
 const statusEl = document.querySelector('#status');
 const form = document.querySelector('#chat-form');
 
@@ -27,12 +28,14 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({
         message: text,
         max_tokens: Number(maxTokensEl.value),
+        context_window: Number(contextWindowEl.value),
       }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || '模型调用失败');
     appendMessage('assistant', data.text);
-    statusEl.textContent = `${data.provider} · ${data.model} · steps=${data.steps} · truncated=${data.truncated} · ${data.usage.total_tokens ?? '-'} tokens`;
+    const context = data.context;
+    statusEl.textContent = `${data.provider} · ${data.model} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;
   }

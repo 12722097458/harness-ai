@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from ..llm.client import ModelClient
 from ..llm.types import Message, ModelResponse
 from ..observability.logging import get_logger
+from .context.token_estimation import ContextBudget, plan_context
 
 
 CONTINUE_STOP_REASONS = {"length", "max_tokens"}
@@ -15,6 +16,7 @@ class AgentRun:
     response: ModelResponse
     steps: int
     truncated: bool = False
+    context_budget: ContextBudget | None = None
 
 
 class AgentLoop:
@@ -28,13 +30,28 @@ class AgentLoop:
         *,
         max_tokens: int = 512,
         max_steps: int = 4,
+        context_window: int = 4096,
     ) -> AgentRun:
         history = list(messages)
         last_response: ModelResponse | None = None
         last_text_response: ModelResponse | None = None
+        last_budget: ContextBudget | None = None
         self._logger.info("agent_start messages=%s max_steps=%s", len(history), max_steps)
         for step in range(1, max_steps + 1):
-            response = self._client.complete(history, max_tokens=max_tokens)
+            budget = plan_context(
+                history,
+                requested_output_tokens=max_tokens,
+                context_window=context_window,
+            )
+            last_budget = budget
+            self._logger.info(
+                "context_budget input=%s output=%s window=%s clamped=%s",
+                budget.input_tokens,
+                budget.output_tokens,
+                budget.context_window,
+                budget.clamped,
+            )
+            response = self._client.complete(history, max_tokens=budget.output_tokens)
             self._logger.info("agent_step step=%s stop_reason=%s", step, response.stop_reason or "-")
             last_response = response
             if response.text.strip():
@@ -42,11 +59,16 @@ class AgentLoop:
             history.append(Message(role="assistant", content=response.text))
             if response.stop_reason not in CONTINUE_STOP_REASONS:
                 self._logger.info("agent_finish steps=%s truncated=false", step)
-                return AgentRun(response=response, steps=step)
+                return AgentRun(response=response, steps=step, context_budget=budget)
             if step < max_steps:
                 history.append(Message(role="user", content=CONTINUE_PROMPT))
         final_response = last_text_response or last_response
         if final_response is None:
             raise RuntimeError("agent loop completed without a model response")
         self._logger.warning("agent_finish steps=%s truncated=true", max_steps)
-        return AgentRun(response=final_response, steps=max_steps, truncated=True)
+        return AgentRun(
+            response=final_response,
+            steps=max_steps,
+            truncated=True,
+            context_budget=last_budget,
+        )

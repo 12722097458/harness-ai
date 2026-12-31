@@ -27,6 +27,7 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     max_tokens: int = Field(default=512, ge=16, le=4096)
+    context_window: int = Field(default=4096, ge=256, le=131072)
 
 
 app = FastAPI(title="harness-ai lesson 01")
@@ -52,6 +53,7 @@ async def chat(request: ChatRequest) -> dict[str, object]:
         run = AgentLoop(create_model_client()).run(
             [Message(role="user", content=request.message)],
             max_tokens=request.max_tokens,
+            context_window=request.context_window,
         )
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -61,6 +63,14 @@ async def chat(request: ChatRequest) -> dict[str, object]:
         "model": run.response.model,
         "steps": run.steps,
         "truncated": run.truncated,
+        "context": {
+            "input_tokens": run.context_budget.input_tokens if run.context_budget else None,
+            "requested_output_tokens": run.context_budget.requested_output_tokens if run.context_budget else None,
+            "output_tokens": run.context_budget.output_tokens if run.context_budget else None,
+            "context_window": run.context_budget.context_window if run.context_budget else None,
+            "reserved_tokens": run.context_budget.reserved_tokens if run.context_budget else None,
+            "clamped": run.context_budget.clamped if run.context_budget else None,
+        },
         "usage": {
             "input_tokens": run.response.usage.input_tokens,
             "output_tokens": run.response.usage.output_tokens,

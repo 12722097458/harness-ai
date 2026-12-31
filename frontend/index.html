@@ -13,6 +13,7 @@
     <form id="chat-form">
       <textarea id="input" placeholder="输入问题" autofocus></textarea>
       <label>输出预算 <input id="max-tokens" type="number" min="16" max="4096" value="512"></label>
+      <label>上下文总预算 <input id="context-window" type="number" min="256" max="131072" value="4096"></label>
       <button type="submit">发送</button>
     </form>
     <div id="status"></div>
