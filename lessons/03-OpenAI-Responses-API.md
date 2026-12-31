@@ -81,6 +81,31 @@ output[]
   → text
 ```
 
+## 三种协议的预算兜底
+
+三种适配器统一处理“输出预算耗尽但没有正文”：
+
+```text
+第一次没有正文
+  且停止原因表示输出预算耗尽
+  ↓
+扩大到 max(max_tokens * 4, 1024)
+  ↓
+重试一次
+  ↓
+仍没有正文才报错
+```
+
+对应适配器：
+
+```text
+openai_chat.py
+openai_responses.py
+anthropic.py
+```
+
+这样 Chat Completions 的 `length`、Responses 的 `incomplete_details.reason=max_output_tokens`、Anthropic 的 `stop_reason=max_tokens` 会得到一致处理。
+
 ## CLI 验收
 
 准备 OpenAI 配置后执行：
@@ -95,6 +120,14 @@ python -m harness_ai.app.cli --env-file .env --max-tokens 256 "用一句话解�
 模型文本回答
 [provider=openai_responses model=...]
 ```
+
+低预算验收：
+
+```powershell
+python -m harness_ai.app.cli --env-file .env --max-tokens 128 "用一句话解释 Agent Loop"
+```
+
+预期看到模型仍然返回正文。日志中应出现两次 Responses 请求，第二次使用扩大后的输出预算。
 
 ## 当前限制
 
