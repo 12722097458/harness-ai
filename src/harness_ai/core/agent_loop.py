@@ -5,6 +5,7 @@ from ..llm.client import ModelClient
 from ..llm.types import Message, ModelResponse
 from ..observability.logging import get_logger
 from .context.token_estimation import ContextBudget, plan_context
+from .tool import Tool
 
 
 CONTINUE_STOP_REASONS = {"length", "max_tokens"}
@@ -31,6 +32,7 @@ class AgentLoop:
         max_tokens: int = 512,
         max_steps: int = 4,
         context_window: int = 4096,
+        tools: Sequence[Tool] = (),
     ) -> AgentRun:
         history = list(messages)
         last_response: ModelResponse | None = None
@@ -51,15 +53,39 @@ class AgentLoop:
                 budget.context_window,
                 budget.clamped,
             )
-            response = self._client.complete(history, max_tokens=budget.output_tokens)
+            response = self._client.complete(
+                history,
+                max_tokens=budget.output_tokens,
+                tools=[tool.definition() for tool in tools],
+            )
             self._logger.info("agent_step step=%s stop_reason=%s", step, response.stop_reason or "-")
             last_response = response
             if response.text.strip():
                 last_text_response = response
-            history.append(Message(role="assistant", content=response.text))
             if response.stop_reason not in CONTINUE_STOP_REASONS:
+                if response.tool_calls:
+                    for tool_call in response.tool_calls:
+                        tool = next((item for item in tools if item.name == tool_call.name), None)
+                        if tool is None:
+                            raise RuntimeError(f"unknown tool: {tool_call.name}")
+                        history.append(Message(
+                            role="assistant",
+                            content="",
+                            tool_call_id=tool_call.id,
+                            tool_name=tool_call.name,
+                            tool_arguments=tool_call.arguments,
+                        ))
+                        result = tool.execute_sync(tool_call.arguments)
+                        history.append(Message(
+                            role="tool",
+                            content=str(result),
+                            tool_call_id=tool_call.id,
+                        ))
+                    continue
+                history.append(Message(role="assistant", content=response.text))
                 self._logger.info("agent_finish steps=%s truncated=false", step)
                 return AgentRun(response=response, steps=step, context_budget=budget)
+            history.append(Message(role="assistant", content=response.text))
             if step < max_steps:
                 history.append(Message(role="user", content=CONTINUE_PROMPT))
         final_response = last_text_response or last_response

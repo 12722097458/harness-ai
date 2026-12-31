@@ -1,7 +1,8 @@
+import json
 from collections.abc import Sequence
 
 from ..transport import JsonTransport
-from ..types import Message, ModelClientError, ModelResponse, Usage
+from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition, Usage
 
 
 class OpenAIResponsesClient:
@@ -13,9 +14,15 @@ class OpenAIResponsesClient:
         self._model = model
         self._transport = transport
 
-    def complete(self, messages: Sequence[Message], *, max_tokens: int = 512) -> ModelResponse:
+    def complete(
+        self,
+        messages: Sequence[Message],
+        *,
+        max_tokens: int = 512,
+        tools: Sequence[ToolDefinition] = (),
+    ) -> ModelResponse:
         instructions = [message.content for message in messages if message.role == "system"]
-        input_items = [message.as_dict() for message in messages if message.role != "system"]
+        input_items = _to_input_items(messages)
         body: dict[str, object] = {
             "model": self._model,
             "input": input_items,
@@ -23,9 +30,20 @@ class OpenAIResponsesClient:
         }
         if instructions:
             body["instructions"] = "\n\n".join(instructions)
+        if tools:
+            body["tools"] = [
+                {
+                    "type": "function",
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                }
+                for tool in tools
+            ]
         payload = self._post(body)
         text = _output_text(payload)
-        if not text:
+        tool_calls = _tool_calls(payload)
+        if not text and not tool_calls:
             keys = ", ".join(sorted(payload.keys()))
             raise ModelClientError(f"OpenAI Responses response contained no text; keys={keys}")
         usage = payload.get("usage") or {}
@@ -40,6 +58,7 @@ class OpenAIResponsesClient:
             model=str(payload.get("model", self._model)),
             provider="openai_responses",
             stop_reason=stop_reason,
+            tool_calls=tuple(tool_calls),
             usage=Usage(
                 input_tokens=_int_or_none(usage.get("input_tokens")),
                 output_tokens=_int_or_none(usage.get("output_tokens")),
@@ -70,6 +89,42 @@ def _output_text(payload: dict) -> str:
         for block in item.get("content", [])
         if isinstance(block, dict) and block.get("type") == "output_text"
     )
+
+
+def _to_input_items(messages: Sequence[Message]) -> list[dict]:
+    items = []
+    for message in messages:
+        if message.role == "tool":
+            items.append({
+                "type": "function_call_output",
+                "call_id": message.tool_call_id,
+                "output": message.content,
+            })
+        elif message.tool_call_id and message.tool_name:
+            items.append({
+                "type": "function_call",
+                "call_id": message.tool_call_id,
+                "name": message.tool_name,
+                "arguments": json.dumps(message.tool_arguments or {}, ensure_ascii=False),
+            })
+        else:
+            items.append(message.as_dict())
+    return items
+
+
+def _tool_calls(payload: dict) -> list[ToolCall]:
+    calls = []
+    for item in payload.get("output", []) or []:
+        if not isinstance(item, dict) or item.get("type") != "function_call":
+            continue
+        try:
+            arguments = json.loads(item.get("arguments", "{}"))
+        except json.JSONDecodeError as exc:
+            raise ModelClientError("OpenAI Responses tool arguments were invalid JSON") from exc
+        if not isinstance(arguments, dict):
+            raise ModelClientError("OpenAI Responses tool arguments were not an object")
+        calls.append(ToolCall(id=str(item["call_id"]), name=str(item["name"]), arguments=arguments))
+    return calls
 
 
 def _cached_tokens(usage: dict) -> int | None:

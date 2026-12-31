@@ -6,7 +6,7 @@ from .providers.anthropic import AnthropicClient
 from .providers.openai_chat import OpenAIChatClient
 from .providers.openai_responses import OpenAIResponsesClient
 from .transport import UrlLibJsonTransport
-from .types import Message, ModelClientError, ModelResponse
+from .types import Message, ModelClientError, ModelResponse, ToolDefinition
 
 
 class ModelClient:
@@ -15,11 +15,17 @@ class ModelClient:
     def __init__(self, provider_client: object) -> None:
         self._provider_client = provider_client
 
-    def complete(self, messages: Sequence[Message], *, max_tokens: int = 512) -> ModelResponse:
+    def complete(
+        self,
+        messages: Sequence[Message],
+        *,
+        max_tokens: int = 512,
+        tools: Sequence[ToolDefinition] = (),
+    ) -> ModelResponse:
         complete = getattr(self._provider_client, "complete", None)
         if complete is None:
             raise ModelClientError("provider client does not implement complete()")
-        return complete(messages, max_tokens=max_tokens)
+        return complete(messages, max_tokens=max_tokens, tools=tools)
 
 
 @dataclass(frozen=True)

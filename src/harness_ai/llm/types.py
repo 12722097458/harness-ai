@@ -1,17 +1,34 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 
-Role = Literal["system", "user", "assistant"]
+Role = Literal["system", "user", "assistant", "tool"]
 
 
 @dataclass(frozen=True)
 class Message:
     role: Role
     content: str
+    tool_call_id: str | None = None
+    tool_name: str | None = None
+    tool_arguments: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, str]:
         return {"role": self.role, "content": self.content}
+
+
+@dataclass(frozen=True)
+class ToolDefinition:
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -29,6 +46,7 @@ class ModelResponse:
     provider: str
     usage: Usage
     stop_reason: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
 
 
 class ModelClientError(RuntimeError):

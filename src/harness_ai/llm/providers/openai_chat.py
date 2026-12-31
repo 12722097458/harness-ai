@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 from ..transport import JsonTransport
-from ..types import Message, ModelClientError, ModelResponse, Usage
+from ..types import Message, ModelClientError, ModelResponse, ToolDefinition, Usage
 
 
 class OpenAIChatClient:
@@ -11,7 +11,7 @@ class OpenAIChatClient:
         self._model = model
         self._transport = transport
 
-    def complete(self, messages: Sequence[Message], *, max_tokens: int = 512) -> ModelResponse:
+    def complete(self, messages: Sequence[Message], *, max_tokens: int = 512, tools: Sequence[ToolDefinition] = ()) -> ModelResponse:
         body = {
             "model": self._model,
             "messages": [message.as_dict() for message in messages],

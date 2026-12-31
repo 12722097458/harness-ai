@@ -6,6 +6,7 @@ from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
+from ..tools.basic import ADD_TOOL
 
 
 def main() -> int:
@@ -26,6 +27,7 @@ def main() -> int:
             [Message(role="user", content=args.prompt)],
             max_tokens=args.max_tokens,
             context_window=args.context_window,
+            tools=[ADD_TOOL],
         )
     except (EnvFileError, ModelClientError) as exc:
         print(f"模型调用失败：{exc}")

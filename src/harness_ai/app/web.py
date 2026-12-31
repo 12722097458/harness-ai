@@ -13,6 +13,7 @@ from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
 from ..state.session_store import SessionStore
+from ..tools.basic import ADD_TOOL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -128,6 +129,7 @@ async def chat(
             session.messages,
             max_tokens=request.max_tokens,
             context_window=request.context_window,
+            tools=[ADD_TOOL],
         )
         session.messages.append(Message(role="assistant", content=run.response.text))
         session_store.save(session)
