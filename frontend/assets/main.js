@@ -91,7 +91,7 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(data.detail || '模型调用失败');
     appendMessage('assistant', data.text);
     const context = data.context;
-    statusEl.textContent = `${data.provider} · ${data.model} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
+    statusEl.textContent = `${data.provider} · ${data.model} · tools=${data.tools.join(',') || '-'} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
     await loadSessions();
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;

@@ -142,6 +142,7 @@ async def chat(
         "model": run.response.model,
         "steps": run.steps,
         "truncated": run.truncated,
+        "tools": list(run.tool_calls),
         "context": {
             "input_tokens": run.context_budget.input_tokens if run.context_budget else None,
             "requested_output_tokens": run.context_budget.requested_output_tokens if run.context_budget else None,

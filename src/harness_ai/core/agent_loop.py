@@ -18,6 +18,7 @@ class AgentRun:
     steps: int
     truncated: bool = False
     context_budget: ContextBudget | None = None
+    tool_calls: tuple[str, ...] = ()
 
 
 class AgentLoop:
@@ -38,6 +39,7 @@ class AgentLoop:
         last_response: ModelResponse | None = None
         last_text_response: ModelResponse | None = None
         last_budget: ContextBudget | None = None
+        used_tools: list[str] = []
         self._logger.info("agent_start messages=%s max_steps=%s", len(history), max_steps)
         for step in range(1, max_steps + 1):
             budget = plan_context(
@@ -68,6 +70,8 @@ class AgentLoop:
                         tool = next((item for item in tools if item.name == tool_call.name), None)
                         if tool is None:
                             raise RuntimeError(f"unknown tool: {tool_call.name}")
+                        used_tools.append(tool.name)
+                        self._logger.info("tool_call name=%s arguments=%s", tool.name, tool_call.arguments)
                         history.append(Message(
                             role="assistant",
                             content="",
@@ -76,6 +80,7 @@ class AgentLoop:
                             tool_arguments=tool_call.arguments,
                         ))
                         result = tool.execute_sync(tool_call.arguments)
+                        self._logger.info("tool_result name=%s result=%s", tool.name, result)
                         history.append(Message(
                             role="tool",
                             content=str(result),
@@ -84,7 +89,12 @@ class AgentLoop:
                     continue
                 history.append(Message(role="assistant", content=response.text))
                 self._logger.info("agent_finish steps=%s truncated=false", step)
-                return AgentRun(response=response, steps=step, context_budget=budget)
+                return AgentRun(
+                    response=response,
+                    steps=step,
+                    context_budget=budget,
+                    tool_calls=tuple(used_tools),
+                )
             history.append(Message(role="assistant", content=response.text))
             if step < max_steps:
                 history.append(Message(role="user", content=CONTINUE_PROMPT))
@@ -97,4 +107,5 @@ class AgentLoop:
             steps=max_steps,
             truncated=True,
             context_budget=last_budget,
+            tool_calls=tuple(used_tools),
         )
