@@ -28,6 +28,7 @@ class ModelResponse:
     model: str
     provider: str
     usage: Usage
+    stop_reason: str | None = None
 
 
 class ModelClientError(RuntimeError):

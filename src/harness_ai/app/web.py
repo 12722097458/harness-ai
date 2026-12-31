@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..config.env_file import EnvFileError, load_env_file
+from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 
@@ -45,21 +46,22 @@ async def index() -> FileResponse:
 async def chat(request: ChatRequest) -> dict[str, object]:
     try:
         _load_local_config()
-        response = create_model_client().complete(
+        run = AgentLoop(create_model_client()).run(
             [Message(role="user", content=request.message)],
             max_tokens=512,
         )
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {
-        "text": response.text,
-        "provider": response.provider,
-        "model": response.model,
+        "text": run.response.text,
+        "provider": run.response.provider,
+        "model": run.response.model,
+        "steps": run.steps,
         "usage": {
-            "input_tokens": response.usage.input_tokens,
-            "output_tokens": response.usage.output_tokens,
-            "total_tokens": response.usage.total_tokens,
-            "cached_tokens": response.usage.cached_tokens,
+            "input_tokens": run.response.usage.input_tokens,
+            "output_tokens": run.response.usage.output_tokens,
+            "total_tokens": run.response.usage.total_tokens,
+            "cached_tokens": run.response.usage.cached_tokens,
         },
     }
 

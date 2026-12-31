@@ -32,6 +32,7 @@ class OpenAIClient:
             text=str(text),
             model=str(payload.get("model", self._model)),
             provider="openai",
+            stop_reason=choice.get("finish_reason"),
             usage=Usage(
                 input_tokens=_int_or_none(usage.get("prompt_tokens")),
                 output_tokens=_int_or_none(usage.get("completion_tokens")),

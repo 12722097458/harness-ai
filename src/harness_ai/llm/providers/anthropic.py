@@ -40,6 +40,7 @@ class AnthropicClient:
             text=str(text),
             model=str(payload.get("model", self._model)),
             provider="anthropic",
+            stop_reason=payload.get("stop_reason"),
             usage=Usage(
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,

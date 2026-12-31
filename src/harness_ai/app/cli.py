@@ -2,6 +2,7 @@ import argparse
 import sys
 
 from ..config.env_file import EnvFileError, load_env_file
+from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 
@@ -18,12 +19,12 @@ def main() -> int:
         if args.env_file:
             load_env_file(args.env_file)
         client = create_model_client()
-        response = client.complete([Message(role="user", content=args.prompt)], max_tokens=args.max_tokens)
+        run = AgentLoop(client).run([Message(role="user", content=args.prompt)], max_tokens=args.max_tokens)
     except (EnvFileError, ModelClientError) as exc:
         print(f"模型调用失败：{exc}")
         return 1
-    print(response.text)
-    print(f"[provider={response.provider} model={response.model} usage={response.usage}]")
+    print(run.response.text)
+    print(f"[provider={run.response.provider} model={run.response.model} steps={run.steps} truncated={run.truncated} usage={run.response.usage}]")
     return 0
 
 
