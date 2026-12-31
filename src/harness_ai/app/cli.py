@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from ..config.env_file import load_env_file
+from ..config.env_file import EnvFileError, load_env_file
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 
@@ -14,12 +14,12 @@ def main() -> int:
     parser.add_argument("--env-file", type=str)
     parser.add_argument("--max-tokens", type=int, default=256)
     args = parser.parse_args()
-    if args.env_file:
-        load_env_file(args.env_file)
     try:
+        if args.env_file:
+            load_env_file(args.env_file)
         client = create_model_client()
         response = client.complete([Message(role="user", content=args.prompt)], max_tokens=args.max_tokens)
-    except ModelClientError as exc:
+    except (EnvFileError, ModelClientError) as exc:
         print(f"模型调用失败：{exc}")
         return 1
     print(response.text)

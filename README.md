@@ -81,6 +81,24 @@ python -m harness_ai.app.cli --max-tokens 256 "用一句话介绍 Agent harness"
 python -m harness_ai.app.cli --env-file C:\path\to\.env --max-tokens 256 "用一句话介绍 Agent harness"
 ```
 
+`.env` 支持引用已经存在的环境变量：
+
+```text
+HARNESS_PROVIDER=anthropic
+HARNESS_API_KEY=$DEEPSEEK_API_KEY
+HARNESS_BASE_URL=https://api.deepseek.com/anthropic
+HARNESS_MODEL=deepseek-v4-pro
+```
+
+PowerShell 中先设置变量：
+
+```powershell
+$env:DEEPSEEK_API_KEY = "你的 Key"
+.\start.ps1 "只回答：环境变量引用成功"
+```
+
+变量未设置时，启动会直接报错，不会把 `$DEEPSEEK_API_KEY` 字面量发送给模型服务。
+
 ## 第 1 课验收
 
 ```text
