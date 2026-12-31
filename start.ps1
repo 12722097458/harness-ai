@@ -6,6 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $envFile = Join-Path $root '.env'
+$env:PYTHONPATH = Join-Path $root 'src'
 
 if (-not (Test-Path -LiteralPath $envFile)) {
     Write-Error "缺少 .env。请先复制 .env.example 为 .env 并填写模型配置。"
