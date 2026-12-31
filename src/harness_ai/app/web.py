@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -12,10 +12,12 @@ from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
+from ..state.session_store import SessionStore
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND_ROOT = PROJECT_ROOT / "frontend"
+session_store = SessionStore()
 configure_logging(os.getenv("HARNESS_LOG_LEVEL", "INFO"))
 
 
@@ -46,17 +48,35 @@ async def index() -> FileResponse:
     return FileResponse(FRONTEND_ROOT / "index.html")
 
 
+@app.get("/session")
+async def get_session(
+    response: Response,
+    harness_session_id: str | None = Cookie(default=None),
+) -> dict[str, object]:
+    session = session_store.get_or_create(harness_session_id)
+    response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
+    return {"messages": [message.as_dict() for message in session.messages]}
+
+
 @app.post("/chat")
-async def chat(request: ChatRequest) -> dict[str, object]:
+async def chat(
+    request: ChatRequest,
+    response: Response,
+    harness_session_id: str | None = Cookie(default=None),
+) -> dict[str, object]:
     try:
         _load_local_config()
+        session = session_store.get_or_create(harness_session_id)
+        session.messages.append(Message(role="user", content=request.message))
         run = AgentLoop(create_model_client()).run(
-            [Message(role="user", content=request.message)],
+            session.messages,
             max_tokens=request.max_tokens,
             context_window=request.context_window,
         )
+        session.messages.append(Message(role="assistant", content=run.response.text))
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    response.set_cookie("harness_session_id", session.id, httponly=True, samesite="lax")
     return {
         "text": run.response.text,
         "provider": run.response.provider,

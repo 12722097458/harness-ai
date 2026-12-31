@@ -14,6 +14,14 @@ function appendMessage(role, content) {
   messagesEl.append(messageEl);
 }
 
+async function loadSession() {
+  const response = await fetch('/session');
+  const data = await response.json();
+  for (const message of data.messages) {
+    appendMessage(message.role, message.content);
+  }
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const text = inputEl.value.trim();
@@ -39,4 +47,8 @@ form.addEventListener('submit', async (event) => {
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;
   }
+});
+
+loadSession().catch((error) => {
+  statusEl.textContent = `加载 Session 失败：${error.message}`;
 });
