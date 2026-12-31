@@ -2,7 +2,6 @@ from collections.abc import Sequence
 
 from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, Usage
-from ._budget import expanded_output_budget
 
 
 class OpenAIResponsesClient:
@@ -26,11 +25,6 @@ class OpenAIResponsesClient:
             body["instructions"] = "\n\n".join(instructions)
         payload = self._post(body)
         text = _output_text(payload)
-        retry_budget = expanded_output_budget(max_tokens)
-        if not text and _budget_exhausted(payload) and retry_budget:
-            body["max_output_tokens"] = retry_budget
-            payload = self._post(body)
-            text = _output_text(payload)
         if not text:
             keys = ", ".join(sorted(payload.keys()))
             raise ModelClientError(f"OpenAI Responses response contained no text; keys={keys}")
@@ -76,12 +70,6 @@ def _output_text(payload: dict) -> str:
         for block in item.get("content", [])
         if isinstance(block, dict) and block.get("type") == "output_text"
     )
-
-
-def _budget_exhausted(payload: dict) -> bool:
-    details = payload.get("incomplete_details") or {}
-    reason = details.get("reason") if isinstance(details, dict) else None
-    return payload.get("status") == "incomplete" and reason in {"max_output_tokens", "max_tokens"}
 
 
 def _cached_tokens(usage: dict) -> int | None:

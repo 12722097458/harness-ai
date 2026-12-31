@@ -81,30 +81,20 @@ output[]
   → text
 ```
 
-## 三种协议的预算兜底
+## 三种协议的严格预算
 
-三种适配器统一处理“输出预算耗尽但没有正文”：
-
-```text
-第一次没有正文
-  且停止原因表示输出预算耗尽
-  ↓
-扩大到 max(max_tokens * 4, 1024)
-  ↓
-重试一次
-  ↓
-仍没有正文才报错
-```
-
-对应适配器：
+三种适配器严格遵守调用方传入的输出预算：
 
 ```text
-openai_chat.py
-openai_responses.py
-anthropic.py
+max_tokens / max_output_tokens
+  ↓
+到达上限
+  ↓
+有正文 → 返回正文
+没有正文 → 返回明确错误或截断状态
 ```
 
-这样 Chat Completions 的 `length`、Responses 的 `incomplete_details.reason=max_output_tokens`、Anthropic 的 `stop_reason=max_tokens` 会得到一致处理。
+适配器不会自动扩大预算，也不会因为 thinking 消耗预算而偷偷重试。这样调用方设置的 token 上限才有确定含义。
 
 ## CLI 验收
 
@@ -127,7 +117,7 @@ python -m harness_ai.app.cli --env-file .env --max-tokens 256 "用一句话解�
 python -m harness_ai.app.cli --env-file .env --max-tokens 128 "用一句话解释 Agent Loop"
 ```
 
-预期看到模型仍然返回正文。日志中应出现两次 Responses 请求，第二次使用扩大后的输出预算。
+如果模型把预算全部用于 thinking，预期看到明确的无正文错误。如果模型在 128 个 token 内生成了正文，则正常返回。无论哪种结果，Provider 适配器都只发送一次请求，且请求中的 `max_output_tokens` 仍然是 128。
 
 ## 当前限制
 

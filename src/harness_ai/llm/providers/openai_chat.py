@@ -2,7 +2,6 @@ from collections.abc import Sequence
 
 from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, Usage
-from ._budget import expanded_output_budget
 
 
 class OpenAIChatClient:
@@ -21,12 +20,6 @@ class OpenAIChatClient:
         payload = self._post(body)
         choice = _choice(payload)
         text = _text(choice)
-        retry_budget = expanded_output_budget(max_tokens)
-        if not text and choice.get("finish_reason") in {"length", "max_tokens"} and retry_budget:
-            body["max_tokens"] = retry_budget
-            payload = self._post(body)
-            choice = _choice(payload)
-            text = _text(choice)
         if not text:
             raise ModelClientError(
                 f"OpenAI Chat response contained no text; finish_reason={choice.get('finish_reason')}"

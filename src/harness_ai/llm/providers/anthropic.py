@@ -2,7 +2,6 @@ from collections.abc import Sequence
 
 from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, Usage
-from ._budget import expanded_output_budget
 
 
 class AnthropicClient:
@@ -24,11 +23,6 @@ class AnthropicClient:
             body["system"] = "\n\n".join(system)
         payload = self._post(body)
         text = _extract_text(payload)
-        retry_budget = expanded_output_budget(max_tokens)
-        if not text and payload.get("stop_reason") == "max_tokens" and retry_budget:
-            body["max_tokens"] = retry_budget
-            payload = self._post(body)
-            text = _extract_text(payload)
         if not text:
             keys = ", ".join(sorted(payload.keys()))
             stop_reason = payload.get("stop_reason")
