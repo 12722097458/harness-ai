@@ -13,7 +13,7 @@ from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
 from ..state.session_store import SessionStore
-from ..tools.basic import ADD_TOOL
+from ..tools.registry import get_all_tools
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -125,11 +125,12 @@ async def chat(
         _load_local_config()
         session = session_store.get_or_create(harness_session_id)
         session.messages.append(Message(role="user", content=request.message))
+        available_tools = get_all_tools()
         run = AgentLoop(create_model_client()).run(
             session.messages,
             max_tokens=request.max_tokens,
             context_window=request.context_window,
-            tools=[ADD_TOOL],
+            tools=available_tools,
         )
         session.messages.append(Message(role="assistant", content=run.response.text))
         session_store.save(session)
@@ -143,6 +144,7 @@ async def chat(
         "steps": run.steps,
         "truncated": run.truncated,
         "tools": list(run.tool_calls),
+        "available_tools": [tool.name for tool in available_tools],
         "context": {
             "input_tokens": run.context_budget.input_tokens if run.context_budget else None,
             "requested_output_tokens": run.context_budget.requested_output_tokens if run.context_budget else None,

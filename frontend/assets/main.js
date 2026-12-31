@@ -92,7 +92,7 @@ form.addEventListener('submit', async (event) => {
     appendMessage('assistant', data.text);
     const context = data.context;
     const tools = Array.isArray(data.tools) ? data.tools : [];
-    statusEl.textContent = `${data.provider} · ${data.model} · tools=${tools.join(',') || '-'} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
+    statusEl.textContent = `${data.provider} · ${data.model} · available=${(data.available_tools || []).join(',') || '-'} · called=${tools.join(',') || '-'} · input=${context.input_tokens} · output=${context.output_tokens}/${context.requested_output_tokens} · context=${context.reserved_tokens}/${context.context_window} · steps=${data.steps} · truncated=${data.truncated}`;
     await loadSessions();
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;
