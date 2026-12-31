@@ -26,6 +26,7 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
+    max_tokens: int = Field(default=512, ge=16, le=4096)
 
 
 app = FastAPI(title="harness-ai lesson 01")
@@ -50,7 +51,7 @@ async def chat(request: ChatRequest) -> dict[str, object]:
         _load_local_config()
         run = AgentLoop(create_model_client()).run(
             [Message(role="user", content=request.message)],
-            max_tokens=512,
+            max_tokens=request.max_tokens,
         )
     except (EnvFileError, ModelClientError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

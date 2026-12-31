@@ -1,5 +1,6 @@
 const messagesEl = document.querySelector('#messages');
 const inputEl = document.querySelector('#input');
+const maxTokensEl = document.querySelector('#max-tokens');
 const statusEl = document.querySelector('#status');
 const form = document.querySelector('#chat-form');
 
@@ -23,7 +24,10 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text }),
+      body: JSON.stringify({
+        message: text,
+        max_tokens: Number(maxTokensEl.value),
+      }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || '模型调用失败');
