@@ -28,7 +28,7 @@ form.addEventListener('submit', async (event) => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || '模型调用失败');
     appendMessage('assistant', data.text);
-    statusEl.textContent = `${data.provider} · ${data.model} · ${data.usage.total_tokens ?? '-'} tokens`;
+    statusEl.textContent = `${data.provider} · ${data.model} · steps=${data.steps} · truncated=${data.truncated} · ${data.usage.total_tokens ?? '-'} tokens`;
   } catch (error) {
     statusEl.textContent = `调用失败：${error.message}`;
   }

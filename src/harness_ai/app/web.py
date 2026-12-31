@@ -59,6 +59,7 @@ async def chat(request: ChatRequest) -> dict[str, object]:
         "provider": run.response.provider,
         "model": run.response.model,
         "steps": run.steps,
+        "truncated": run.truncated,
         "usage": {
             "input_tokens": run.response.usage.input_tokens,
             "output_tokens": run.response.usage.output_tokens,
