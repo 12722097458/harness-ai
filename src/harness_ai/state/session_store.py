@@ -1,13 +1,10 @@
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
 from ..llm.types import Message
-
-
-SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+from .paths import SESSION_ID
 
 
 @dataclass
@@ -24,14 +21,9 @@ class SessionStore:
         self._sessions: dict[str, Session] = {}
 
     def get_or_create(self, session_id: str | None) -> Session:
-        if session_id and SESSION_ID.fullmatch(session_id):
-            existing = self._sessions.get(session_id)
-            if existing is not None:
-                return existing
-            loaded = self._load(session_id)
-            if loaded is not None:
-                self._sessions[session_id] = loaded
-                return loaded
+        existing = self.get(session_id)
+        if existing is not None:
+            return existing
         session = Session()
         self._sessions[session.id] = session
         return session
@@ -44,11 +36,22 @@ class SessionStore:
     def get(self, session_id: str | None) -> Session | None:
         if not session_id or not SESSION_ID.fullmatch(session_id):
             return None
-        return self.get_or_create(session_id)
+        if session_id not in self._sessions:
+            loaded = self._load(session_id)
+            if loaded is None:
+                return None
+            self._sessions[session_id] = loaded
+        return self._sessions[session_id]
+
+    def _session_file(self, session_id: str) -> Path:
+        return self._root / session_id / "session.json"
 
     def list_sessions(self) -> list[Session]:
-        sessions = {path.stem: self._load(path.stem) for path in self._root.glob("*.json")}
-        sessions.update(self._sessions)
+        sessions = dict(self._sessions)
+        for path in self._root.glob("*/session.json"):
+            name = path.parent.name
+            if name not in sessions and SESSION_ID.fullmatch(name):
+                sessions[name] = self._load(name)
         return sorted(
             (session for session in sessions.values() if session is not None),
             key=lambda session: (len(session.messages), session.id),
@@ -58,11 +61,14 @@ class SessionStore:
     def delete(self, session_id: str) -> bool:
         if not SESSION_ID.fullmatch(session_id):
             return False
-        self._sessions.pop(session_id, None)
-        target = self._root / f"{session_id}.json"
-        if not target.exists():
+        target = self._session_file(session_id)
+        if target.is_file():
+            target.unlink()
+            if not any(target.parent.iterdir()):
+                target.parent.rmdir()
+        elif session_id not in self._sessions:
             return False
-        target.unlink()
+        self._sessions.pop(session_id, None)
         return True
 
     def save(self, session: Session) -> None:
@@ -73,14 +79,15 @@ class SessionStore:
             "messages": [message.as_dict() for message in session.messages],
             "loaded_tools": session.loaded_tools,
         }
-        target = self._root / f"{session.id}.json"
+        target = self._session_file(session.id)
+        target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         temporary.replace(target)
         self._sessions[session.id] = session
 
     def _load(self, session_id: str) -> Session | None:
-        target = self._root / f"{session_id}.json"
+        target = self._session_file(session_id)
         if not target.exists():
             return None
         try:

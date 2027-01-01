@@ -12,13 +12,13 @@ from ..core.agent_loop import AgentLoop
 from ..llm.client import create_model_client
 from ..llm.types import Message, ModelClientError
 from ..observability.logging import configure_logging
+from ..state.paths import PROJECT_ROOT, SESSIONS_DIR
 from ..state.session_store import SessionStore
 from ..tools.registry import get_tool_registry
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND_ROOT = PROJECT_ROOT / "frontend"
-session_store = SessionStore(PROJECT_ROOT / ".data" / "sessions")
+session_store = SessionStore(PROJECT_ROOT / SESSIONS_DIR)
 configure_logging(os.getenv("HARNESS_LOG_LEVEL", "INFO"))
 
 

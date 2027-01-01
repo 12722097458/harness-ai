@@ -9,7 +9,7 @@
 ```text
 Session.messages
   ↓
-.data/sessions/<session_id>.json
+.data/sessions/<session_id>/session.json
   ↓
 服务重启
   ↓
@@ -32,7 +32,7 @@ store.save(session)
 每个 Session 一个文件：
 
 ```text
-.data/sessions/<session_id>.json
+.data/sessions/<session_id>/session.json
 ```
 
 写入时先写临时文件，再替换目标文件，避免直接覆盖时留下半个 JSON。

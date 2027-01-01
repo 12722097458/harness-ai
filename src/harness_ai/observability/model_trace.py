@@ -3,16 +3,15 @@
 import json
 import re
 from dataclasses import asdict
-from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
 from ..llm.types import ModelResponse, Usage
 from ..llm.usage import parse_usage
+from ..state.paths import PROJECT_ROOT, trace_dir
 from .logging import get_logger
 
 
-ROOT = Path(__file__).resolve().parents[3]
 SECRET = re.compile(
     r"(?i)\b(?:[\w-]*api[_-]?key|authorization|cookie|password|[\w-]*secret|(?:access_|refresh_)?token)\b"
 )
@@ -49,18 +48,16 @@ def _summary(payload: dict) -> str | None:
 
 class ModelTrace:
     def __init__(self, session_id: str, provider: str, model: str) -> None:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
-            raise ValueError("invalid trace session")
         self.provider = provider
         self.model = model
-        self.path = Path(".data", "traces", session_id, uuid4().hex)
+        self.path = trace_dir(session_id) / uuid4().hex
         self.steps: list[dict] = []
         self.saved = True
         get_logger(__name__).info("trace_start run=%s provider=%s", self.path.name, provider)
 
     def _write(self, name: str, data: dict) -> None:
         try:
-            folder = ROOT / self.path
+            folder = PROJECT_ROOT / self.path
             folder.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         except (OSError, UnicodeError) as exc:
