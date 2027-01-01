@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
 from ..transport import JsonTransport
-from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition, Usage
+from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition
+from ..usage import parse_usage
 
 
 class AnthropicClient:
@@ -39,21 +40,13 @@ class AnthropicClient:
             raise ModelClientError(
                 f"Anthropic response contained no text content block; stop_reason={stop_reason}; keys={keys}"
             )
-        usage = payload.get("usage") or {}
-        input_tokens = _int_or_none(usage.get("input_tokens"))
-        output_tokens = _int_or_none(usage.get("output_tokens"))
         return ModelResponse(
             text=str(text),
             model=str(payload.get("model", self._model)),
             provider="anthropic",
             stop_reason=payload.get("stop_reason"),
             tool_calls=tuple(tool_calls),
-            usage=Usage(
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                total_tokens=(input_tokens + output_tokens) if input_tokens is not None and output_tokens is not None else None,
-                cached_tokens=_int_or_none(usage.get("cache_read_input_tokens")),
-            ),
+            usage=parse_usage("anthropic", payload),
         )
 
     def _post(self, body: dict[str, object]) -> dict:
@@ -122,7 +115,3 @@ def _tool_calls(payload: dict) -> list[ToolCall]:
             raise ModelClientError("Anthropic tool input was not an object")
         calls.append(ToolCall(id=str(block["id"]), name=str(block["name"]), arguments=arguments))
     return calls
-
-
-def _int_or_none(value: object) -> int | None:
-    return int(value) if isinstance(value, (int, float)) else None

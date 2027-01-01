@@ -22,7 +22,9 @@ def main() -> int:
     try:
         if args.env_file:
             load_env_file(args.env_file)
-        client = create_model_client()
+        client = create_model_client(trace_session="cli")
+        if client.trace:
+            print(f"本次追踪目录 {client.trace.path}")
         registry = get_tool_registry()
         run = AgentLoop(client).run(
             [Message(role="user", content=args.prompt)],

@@ -13,6 +13,10 @@ label { display: flex; align-items: center; gap: 4px; }
 input { width: 72px; padding: 8px; }
 button { width: 88px; }
 #status { color: #5f6368; font-size: 13px; margin-top: 8px; }
+#trace { margin-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
+#trace summary { cursor: pointer; color: #174ea6; }
+#steps > div { border-top: 1px solid #d9dce1; margin-top: 8px; padding: 8px 0; white-space: pre-wrap; }
+#trace code { color: #5f6368; font-size: 12px; }
 #new-session { width: 100%; padding: 10px; }
 .session-row { display: flex; gap: 4px; margin-top: 8px; }
 .session-row.active .session-select { background: #dbe8ff; }

@@ -5,6 +5,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ..observability.logging import get_logger
+from ..observability.model_trace import ModelTrace
 from .types import ModelClientError
 
 
@@ -13,7 +14,8 @@ class JsonTransport(Protocol):
 
 
 class UrlLibJsonTransport:
-    def __init__(self, timeout: float = 60.0) -> None:
+    def __init__(self, timeout: float = 60.0, *, trace: ModelTrace | None = None) -> None:
+        self._trace = trace
         self._timeout = timeout
         self._logger = get_logger("harness_ai.llm.transport")
 
@@ -24,7 +26,9 @@ class UrlLibJsonTransport:
             headers={**headers, "Content-Type": "application/json"},
             method="POST",
         )
-        self._logger.info("llm_request model=%s url=%s", body.get("model", "-"), url)
+        if self._trace:
+            self._trace.request(body)
+        self._logger.info("llm_request model=%s url=%s", body.get("model", "-"), url.split("?")[0])
         try:
             with urlopen(request, timeout=self._timeout) as response:
                 payload = response.read().decode("utf-8")
@@ -44,4 +48,6 @@ class UrlLibJsonTransport:
         if not isinstance(decoded, dict):
             raise ModelClientError("provider returned a non-object JSON response")
         self._logger.info("llm_response model=%s status=%s", body.get("model", "-"), status)
+        if self._trace:
+            self._trace.observe(decoded)
         return decoded

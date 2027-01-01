@@ -33,7 +33,7 @@ class ChatRequest(BaseModel):
     context_window: int = Field(default=4096, ge=256, le=131072)
 
 
-app = FastAPI(title="harness-ai lesson 01")
+app = FastAPI(title="harness-ai")
 app.mount("/assets", StaticFiles(directory=FRONTEND_ROOT / "assets"), name="assets")
 
 
@@ -133,7 +133,8 @@ async def chat(
         session = session_store.get_or_create(harness_session_id)
         session.messages.append(Message(role="user", content=request.message))
         registry = get_tool_registry()
-        run = AgentLoop(create_model_client()).run(
+        client = create_model_client(trace_session=session.id)
+        run = AgentLoop(client).run(
             session.messages,
             max_tokens=request.max_tokens,
             context_window=request.context_window,
@@ -156,6 +157,7 @@ async def chat(
         "available_tools": list(run.visible_tools),
         "loaded_tools": list(run.loaded_tools),
         "loaded_this_run": list(run.loaded_this_run),
+        "trace": client.trace.report() if client.trace else None,
         "context": {
             "input_tokens": run.context_budget.input_tokens if run.context_budget else None,
             "requested_output_tokens": run.context_budget.requested_output_tokens if run.context_budget else None,

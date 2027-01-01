@@ -2,6 +2,7 @@ import os
 from dataclasses import dataclass
 from collections.abc import Sequence
 
+from ..observability.model_trace import ModelTrace
 from .providers.anthropic import AnthropicClient
 from .providers.openai_chat import OpenAIChatClient
 from .providers.openai_responses import OpenAIResponsesClient
@@ -12,8 +13,9 @@ from .types import Message, ModelClientError, ModelResponse, ToolDefinition
 class ModelClient:
     """Small stable interface shared by provider-specific clients."""
 
-    def __init__(self, provider_client: object) -> None:
+    def __init__(self, provider_client: object, trace: ModelTrace | None = None) -> None:
         self._provider_client = provider_client
+        self.trace = trace
 
     def complete(
         self,
@@ -25,7 +27,17 @@ class ModelClient:
         complete = getattr(self._provider_client, "complete", None)
         if complete is None:
             raise ModelClientError("provider client does not implement complete()")
-        return complete(messages, max_tokens=max_tokens, tools=tools)
+        if self.trace:
+            self.trace.begin()
+        try:
+            response = complete(messages, max_tokens=max_tokens, tools=tools)
+        except Exception as exc:
+            if self.trace:
+                self.trace.finish(None, error=type(exc).__name__)
+            raise
+        if self.trace:
+            self.trace.finish(response)
+        return response
 
 
 @dataclass(frozen=True)
@@ -51,11 +63,15 @@ class ModelConfig:
         return cls(provider=provider, api_key=api_key, base_url=base_url, model=model)
 
 
-def create_model_client(config: ModelConfig | None = None) -> ModelClient:
+def create_model_client(config: ModelConfig | None = None, *, trace_session: str | None = None) -> ModelClient:
     config = config or ModelConfig.from_env()
-    transport = UrlLibJsonTransport()
-    if config.provider == "openai_chat":
-        return ModelClient(OpenAIChatClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
-    if config.provider == "openai_responses":
-        return ModelClient(OpenAIResponsesClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
-    return ModelClient(AnthropicClient(api_key=config.api_key, base_url=config.base_url, model=config.model, transport=transport))
+    trace = ModelTrace(trace_session, config.provider, config.model) if trace_session else None
+    provider = {
+        "openai_chat": OpenAIChatClient,
+        "openai_responses": OpenAIResponsesClient,
+        "anthropic": AnthropicClient,
+    }[config.provider]
+    return ModelClient(provider(
+        api_key=config.api_key, base_url=config.base_url, model=config.model,
+        transport=UrlLibJsonTransport(trace=trace),
+    ), trace)

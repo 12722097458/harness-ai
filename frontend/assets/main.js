@@ -5,7 +5,31 @@ const inputEl = document.querySelector('#input');
 const maxTokensEl = document.querySelector('#max-tokens');
 const contextWindowEl = document.querySelector('#context-window');
 const statusEl = document.querySelector('#status');
+const traceEl = document.querySelector('#trace');
 const form = document.querySelector('#chat-form');
+
+function showTrace(trace) {
+  traceEl.hidden = !trace;
+  if (!trace) return;
+  const usage = trace.usage;
+  const cache = n => n == null ? '缓存未提供' : `缓存命中 ${n} tokens`;
+  traceEl.querySelector('summary').textContent =
+    `模型追踪 · ${trace.steps.length} 次请求 · 共 ${usage.total_tokens ?? '未知'} tokens · ${cache(usage.cached_tokens)}`;
+  const rows = traceEl.querySelector('#steps');
+  rows.replaceChildren();
+  for (const step of trace.steps) {
+    const row = document.createElement('div');
+    const u = step.usage;
+    row.textContent = [
+      `第 ${step.step} 步 · ${step.requested_tools.join(', ') || '文本回复'} · ${step.elapsed_ms} ms`,
+      `可见工具 ${step.visible_tools.join(', ') || '无'}`,
+      `实际输入 ${u.input_tokens ?? '未知'} · 输出 ${u.output_tokens ?? '未知'} · 其中推理 ${u.reasoning_tokens ?? '未提供'} · ${cache(u.cached_tokens)}`,
+      `推理摘要 ${step.reasoning_summary || '未提供'}`,
+    ].join('\n');
+    rows.append(row);
+  }
+  traceEl.querySelector('code').textContent = trace.saved ? trace.path : '追踪文件未完整保存，请检查终端日志';
+}
 
 function appendMessage(role, content) {
   const messageEl = document.createElement('div');
@@ -26,6 +50,8 @@ async function loadSession() {
 
 function clearMessages() {
   messagesEl.innerHTML = '';
+  statusEl.textContent = '';
+  showTrace(null);
 }
 
 async function loadSessions() {
@@ -76,6 +102,7 @@ form.addEventListener('submit', async (event) => {
   if (!text) return;
   appendMessage('user', text);
   inputEl.value = '';
+  showTrace(null);
   statusEl.textContent = '调用模型中……';
   try {
     const response = await fetch('/chat', {
@@ -90,6 +117,7 @@ form.addEventListener('submit', async (event) => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || '模型调用失败');
     appendMessage('assistant', data.text);
+    showTrace(data.trace);
     const context = data.context;
     const tools = Array.isArray(data.tools) ? data.tools : [];
     const loaded = Array.isArray(data.loaded_tools) ? data.loaded_tools : [];

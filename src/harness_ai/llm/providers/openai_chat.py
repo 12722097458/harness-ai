@@ -2,7 +2,8 @@ import json
 from collections.abc import Sequence
 
 from ..transport import JsonTransport
-from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition, Usage
+from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition
+from ..usage import parse_usage
 
 
 class OpenAIChatClient:
@@ -38,19 +39,13 @@ class OpenAIChatClient:
             raise ModelClientError(
                 f"OpenAI Chat response contained no text; finish_reason={choice.get('finish_reason')}"
             )
-        usage = payload.get("usage") or {}
         return ModelResponse(
             text=text,
             model=str(payload.get("model", self._model)),
             provider="openai_chat",
             stop_reason=choice.get("finish_reason"),
             tool_calls=tuple(tool_calls),
-            usage=Usage(
-                input_tokens=_int_or_none(usage.get("prompt_tokens")),
-                output_tokens=_int_or_none(usage.get("completion_tokens")),
-                total_tokens=_int_or_none(usage.get("total_tokens")),
-                cached_tokens=_cached_tokens(usage),
-            ),
+            usage=parse_usage("openai_chat", payload),
         )
 
     def _post(self, body: dict[str, object]) -> dict:
@@ -119,12 +114,3 @@ def _tool_calls(choice: dict) -> list[ToolCall]:
             raise ModelClientError("OpenAI Chat tool arguments were not an object")
         calls.append(ToolCall(id=str(item["id"]), name=str(function["name"]), arguments=arguments))
     return calls
-
-
-def _cached_tokens(usage: dict) -> int | None:
-    details = usage.get("prompt_tokens_details") or {}
-    return _int_or_none(details.get("cached_tokens", usage.get("cached_tokens")))
-
-
-def _int_or_none(value: object) -> int | None:
-    return int(value) if isinstance(value, (int, float)) else None
