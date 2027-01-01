@@ -25,7 +25,9 @@ function showTrace(trace) {
       `可见工具 ${step.visible_tools.join(', ') || '无'}`,
       `实际输入 ${u.input_tokens ?? '未知'} · 输出 ${u.output_tokens ?? '未知'} · 其中推理 ${u.reasoning_tokens ?? '未提供'} · ${cache(u.cached_tokens)}`,
       `推理摘要 ${step.reasoning_summary || '未提供'}`,
-    ].join('\n');
+      step.raw_response_file && `供应商原始响应（已脱敏） ${step.raw_response_file}`,
+      step.response_file && `Harness 标准化响应 ${step.response_file}`,
+    ].filter(Boolean).join('\n');
     rows.append(row);
   }
   traceEl.querySelector('code').textContent = trace.saved ? trace.path : '追踪文件未完整保存，请检查终端日志';

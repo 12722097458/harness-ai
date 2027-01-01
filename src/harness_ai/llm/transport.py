@@ -34,8 +34,15 @@ class UrlLibJsonTransport:
                 payload = response.read().decode("utf-8")
                 status = response.status
         except HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
-            raise ModelClientError(f"provider returned HTTP {exc.code}: {detail}") from exc
+            detail = exc.read().decode("utf-8", errors="replace")
+            if self._trace:
+                try:
+                    error = json.loads(detail)
+                except json.JSONDecodeError:
+                    error = None
+                if isinstance(error, dict):
+                    self._trace.observe(error)
+            raise ModelClientError(f"provider returned HTTP {exc.code}: {detail[:500]}") from exc
         except URLError as exc:
             raise ModelClientError(f"provider request failed: {exc.reason}") from exc
         except TimeoutError as exc:
