@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition
 from ..usage import parse_usage
+from .messages import split_system_messages
 
 
 class AnthropicClient:
@@ -13,15 +14,14 @@ class AnthropicClient:
         self._transport = transport
 
     def complete(self, messages: Sequence[Message], *, max_tokens: int = 512, tools: Sequence[ToolDefinition] = ()) -> ModelResponse:
-        system = [message.content for message in messages if message.role == "system"]
-        conversation = _to_messages(messages)
+        system, conversation = split_system_messages(messages)
         body = {
             "model": self._model,
             "max_tokens": max_tokens,
-            "messages": conversation,
+            "messages": _to_messages(conversation),
         }
-        if system:
-            body["system"] = "\n\n".join(system)
+        if system is not None:
+            body["system"] = system
         if tools:
             body["tools"] = [
                 {

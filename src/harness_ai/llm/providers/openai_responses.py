@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from ..transport import JsonTransport
 from ..types import Message, ModelClientError, ModelResponse, ToolCall, ToolDefinition
 from ..usage import parse_usage
+from .messages import split_system_messages
 
 
 class OpenAIResponsesClient:
@@ -22,15 +23,14 @@ class OpenAIResponsesClient:
         max_tokens: int = 512,
         tools: Sequence[ToolDefinition] = (),
     ) -> ModelResponse:
-        instructions = [message.content for message in messages if message.role == "system"]
-        input_items = _to_input_items(messages)
+        instructions, conversation = split_system_messages(messages)
         body: dict[str, object] = {
             "model": self._model,
-            "input": input_items,
+            "input": _to_input_items(conversation),
             "max_output_tokens": max_tokens,
         }
-        if instructions:
-            body["instructions"] = "\n\n".join(instructions)
+        if instructions is not None:
+            body["instructions"] = instructions
         if tools:
             body["tools"] = [
                 {

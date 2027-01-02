@@ -61,7 +61,17 @@ Responses API 使用 `input`：
 }
 ```
 
-system 消息会被放到 `instructions`。
+### 系统提示放在哪里？
+
+每次调用模型时，同一条系统消息只发送一次。打开该步的 `raw/step_01_raw_request.json`，检查下面两个位置。
+
+| 协议 | 系统提示的位置 | 对话列表 |
+|---|---|---|
+| OpenAI Responses | 顶层 `instructions` | `input` 中没有 system 消息 |
+| Anthropic | 顶层 `system` | `messages` 中没有 system 消息 |
+| OpenAI Chat | `messages` 中的 `role="system"` | 保留每条消息原来的位置 |
+
+前两种协议用 [split_system_messages](../src/harness_ai/llm/providers/messages.py) 拆分消息。有多条系统提示时按原顺序用空行连接，没有时省略顶层字段。用户消息、模型回复、工具调用和工具结果保留原顺序。Agent Loop 的下一步仍然要发送该步的系统提示。
 
 ## 响应结构
 
