@@ -20,41 +20,43 @@ class UrlLibJsonTransport:
         self._logger = get_logger("harness_ai.llm.transport")
 
     def post(self, url: str, headers: Mapping[str, str], body: dict[str, Any]) -> dict[str, Any]:
+        raw_request = json.dumps(body).encode("utf-8")
         request = Request(
             url,
-            data=json.dumps(body).encode("utf-8"),
+            data=raw_request,
             headers={**headers, "Content-Type": "application/json"},
             method="POST",
         )
         if self._trace:
-            self._trace.request(body)
+            self._trace.request(body, raw_request)
         self._logger.info("llm_request model=%s url=%s", body.get("model", "-"), url.split("?")[0])
         try:
             with urlopen(request, timeout=self._timeout) as response:
-                payload = response.read().decode("utf-8")
+                raw_response = response.read()
                 status = response.status
         except HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            if self._trace:
-                try:
-                    error = json.loads(detail)
-                except json.JSONDecodeError:
-                    error = None
-                if isinstance(error, dict):
-                    self._trace.observe(error)
-            raise ModelClientError(f"provider returned HTTP {exc.code}: {detail[:500]}") from exc
+            raw_response = exc.read()
+            status = exc.code
         except URLError as exc:
             raise ModelClientError(f"provider request failed: {exc.reason}") from exc
         except TimeoutError as exc:
             raise ModelClientError("provider request timed out") from exc
 
+        if self._trace:
+            self._trace.raw_response(raw_response)
+        http_error = status is not None and not 200 <= status < 300
         try:
-            decoded = json.loads(payload)
-        except json.JSONDecodeError as exc:
-            raise ModelClientError("provider returned invalid JSON") from exc
+            decoded = json.loads(raw_response)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            if not http_error:
+                raise ModelClientError("provider returned invalid JSON") from exc
+            decoded = None
+        if self._trace and isinstance(decoded, dict):
+            self._trace.observe(decoded)
+        if http_error:
+            detail = raw_response.decode("utf-8", errors="replace")
+            raise ModelClientError(f"provider returned HTTP {status}: {detail[:500]}")
         if not isinstance(decoded, dict):
             raise ModelClientError("provider returned a non-object JSON response")
         self._logger.info("llm_response model=%s status=%s", body.get("model", "-"), status)
-        if self._trace:
-            self._trace.observe(decoded)
         return decoded
