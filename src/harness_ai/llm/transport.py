@@ -20,7 +20,7 @@ class UrlLibJsonTransport:
         self._logger = get_logger("harness_ai.llm.transport")
 
     def post(self, url: str, headers: Mapping[str, str], body: dict[str, Any]) -> dict[str, Any]:
-        raw_request = json.dumps(body).encode("utf-8")
+        raw_request = json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8")
         request = Request(
             url,
             data=raw_request,

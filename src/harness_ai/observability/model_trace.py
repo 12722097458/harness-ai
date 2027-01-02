@@ -37,11 +37,11 @@ class ModelTrace:
 
     def _write(self, name: str, data: bytes | dict) -> str | None:
         try:
-            folder = PROJECT_ROOT / self.path
-            folder.mkdir(parents=True, exist_ok=True)
+            target = PROJECT_ROOT / self.path / name
+            target.parent.mkdir(parents=True, exist_ok=True)
             if isinstance(data, dict):
                 data = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
-            (folder / name).write_bytes(data)
+            target.write_bytes(data)
             return name
         except (OSError, UnicodeError) as exc:
             self.saved = False
@@ -60,7 +60,7 @@ class ModelTrace:
 
     def request(self, body: dict, raw: bytes) -> None:
         self.tools = [tool.get("function", tool)["name"] for tool in body.get("tools", [])]
-        self.raw_request_file = self._write(f"step_{self.number:02}_raw_request.json", raw)
+        self.raw_request_file = self._write(f"raw/step_{self.number:02}_raw_request.json", raw)
         self.request_file = self._write(f"step_{self.number:02}_request.json", body)
 
     def raw_response(self, raw: bytes) -> None:
