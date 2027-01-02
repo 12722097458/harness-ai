@@ -1,4 +1,4 @@
-"""一次提问一个目录，每步保留原始 HTTP 正文和便于阅读的 JSON。"""
+"""一次提问一个目录，每步保留请求体、供应商响应和标准化响应。"""
 
 import json
 from dataclasses import asdict
@@ -35,11 +35,11 @@ class ModelTrace:
         self.saved = True
         get_logger(__name__).info("trace_start run=%s provider=%s", self.path.name, provider)
 
-    def _write(self, name: str, data: bytes | dict) -> str | None:
+    def _write(self, name: str, data: bytes | dict | list) -> str | None:
         try:
             target = PROJECT_ROOT / self.path / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            if isinstance(data, dict):
+            if not isinstance(data, bytes):
                 data = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
             target.write_bytes(data)
             return name
@@ -63,8 +63,8 @@ class ModelTrace:
         self.raw_request_file = self._write(f"raw/step_{self.number:02}_raw_request.json", raw)
         self.request_file = self._write(f"step_{self.number:02}_request.json", body)
 
-    def raw_response(self, raw: bytes) -> None:
-        self.raw_response_file = self._write(f"raw/step_{self.number:02}_raw_response.json", raw)
+    def raw_response(self, payload: bytes | dict | list) -> None:
+        self.raw_response_file = self._write(f"raw/step_{self.number:02}_raw_response.json", payload)
 
     def observe(self, payload: dict) -> None:
         # 即使供应商只返回用量、没有可用文本，仍然保留这次消耗。

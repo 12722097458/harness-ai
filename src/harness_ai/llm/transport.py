@@ -42,15 +42,18 @@ class UrlLibJsonTransport:
         except TimeoutError as exc:
             raise ModelClientError("provider request timed out") from exc
 
-        if self._trace:
-            self._trace.raw_response(raw_response)
         http_error = status is not None and not 200 <= status < 300
         try:
             decoded = json.loads(raw_response)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            if self._trace:
+                self._trace.raw_response(raw_response)
             if not http_error:
                 raise ModelClientError("provider returned invalid JSON") from exc
             decoded = None
+        else:
+            if self._trace:
+                self._trace.raw_response(decoded if isinstance(decoded, (dict, list)) else raw_response)
         if self._trace and isinstance(decoded, dict):
             self._trace.observe(decoded)
         if http_error:
