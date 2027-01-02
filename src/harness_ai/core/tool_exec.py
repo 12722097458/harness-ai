@@ -46,7 +46,8 @@ class ToolDispatcher:
             logger.warning("tool_prepare_failed name=%s error=%s", call.name, type(exc).__name__)
             return ToolResult("参数预处理失败，工具未执行。", code="TOOL_PREPARE_FAILED")
 
-        pre = run_pre(PreToolUseInput(tool.name, prepared), self.pre_hooks)
+        ctx = PreToolUseInput(tool.name, prepared, tool.permission_level)
+        pre = run_pre(ctx, self.pre_hooks)
         if pre.decision != "allow":
             if pre.decision == "deny":
                 code = "TOOL_PERMISSION_DENIED"

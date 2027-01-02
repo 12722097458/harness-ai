@@ -22,7 +22,7 @@ function showTrace(trace) {
     const u = step.usage;
     const dispatches = (step.dispatches || []).map(item => [
       `模型参数 ${JSON.stringify(item.arguments)}`,
-      item.pre && `Pre Hook · ${item.pre.decision}（${item.pre.checks.join('，')}）`,
+      item.pre && `Pre Hook · ${item.pre.permission_level || '等级未记录'} · ${item.pre.decision}（${item.pre.checks.join('，')}）`,
       item.executed_arguments == null ? '未执行' : `执行参数 ${JSON.stringify(item.executed_arguments)}`,
       `${item.name} · ${item.code || '成功'} · ${item.result}`,
     ].filter(Boolean).join('\n'));

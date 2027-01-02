@@ -33,7 +33,17 @@ def multiply(a: int, b: int) -> int:
     return a * b
 
 
-ADD_TOOL = Tool("add", "计算两个整数的和", TwoIntegers, add)
-SUBTRACT_TOOL = Tool("subtract", "计算 a 减去 b 的差", TwoIntegers, subtract)
-MULTIPLY_TOOL = Tool("multiply", "计算两个整数的乘积", TwoIntegers, multiply)
-REPEAT_TEXT_TOOL = Tool("repeat_text", "将文本连续重复指定次数", RepeatTextInput, repeat_text)
+ADD_TOOL = Tool("add", "计算两个整数的和", TwoIntegers, add, permission_level="Lv1")
+SUBTRACT_TOOL = Tool("subtract", "计算 a 减去 b 的差", TwoIntegers, subtract, permission_level="Lv1")
+MULTIPLY_TOOL = Tool("multiply", "计算两个整数的乘积", TwoIntegers, multiply, permission_level="Lv1")
+
+# 三个入口复用同一函数和参数规则，只改变工具的默认等级。
+REPEAT_TEXT_TOOL = Tool(
+    "repeat_text", "将文本连续重复指定次数", RepeatTextInput, repeat_text, permission_level="Lv2",
+)
+REPEAT_TEXT_LV3_TOOL = Tool(
+    "repeat_text_lv3", "仅在点名此工具时使用，重复指定文本。", RepeatTextInput, repeat_text, permission_level="Lv3",
+)
+REPEAT_TEXT_LV4_TOOL = Tool(
+    "repeat_text_lv4", "仅在点名此工具时使用，重复指定文本。", RepeatTextInput, repeat_text, permission_level="Lv4",
+)

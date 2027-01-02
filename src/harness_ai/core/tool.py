@@ -1,13 +1,13 @@
 import inspect
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import Any, get_args
 
 from pydantic import BaseModel, ConfigDict
 
 from ..llm.types import ToolDefinition
-from .hook import PreResult
+from .hook import PermissionLevel, PreResult
 
 
 class StrictToolInput(BaseModel):
@@ -35,6 +35,11 @@ class Tool[InputT: StrictToolInput]:
     input_schema: type[InputT]
     call: Callable[..., Any]
     input_prepare: Callable[[InputT], InputT] | None = None
+    permission_level: PermissionLevel = field(kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.permission_level not in get_args(PermissionLevel):
+            raise ValueError(f"invalid permission level for {self.name}: {self.permission_level}")
 
     @property
     def parameters(self) -> dict[str, Any]:

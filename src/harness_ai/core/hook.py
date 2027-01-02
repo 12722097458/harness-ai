@@ -10,12 +10,14 @@ from ..observability.logging import get_logger
 
 
 logger = get_logger(__name__)
+PermissionLevel = Literal["Lv1", "Lv2", "Lv3", "Lv4"]
 
 
 @dataclass(frozen=True)
 class PreToolUseInput:
     tool_name: str
     input: BaseModel
+    permission_level: PermissionLevel
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,7 @@ class PreResult:
     decision: Literal["allow", "ask", "deny"]
     reason: str = ""
     checks: tuple[str, ...] = ()
+    permission_level: PermissionLevel | None = None
 
 
 PreHook = Callable[[PreToolUseInput], PreResult]
@@ -44,7 +47,10 @@ def run_pre(ctx: PreToolUseInput, hooks: Sequence[PreHook]) -> PreResult:
         if result.decision == "deny":
             final = result
             break
-        if result.decision == "ask":
+        if result.decision == "ask" and final.decision == "allow":
             final = result
-    logger.info("pre_hook tool=%s checks=%s decision=%s", ctx.tool_name, checks, final.decision)
-    return replace(final, checks=tuple(checks))
+    logger.info(
+        "pre_hook tool=%s level=%s checks=%s decision=%s",
+        ctx.tool_name, ctx.permission_level, checks, final.decision,
+    )
+    return replace(final, checks=tuple(checks), permission_level=ctx.permission_level)

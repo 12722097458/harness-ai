@@ -4,7 +4,9 @@ from pydantic import Field, field_validator
 
 from ..core.tool import StrictToolInput, Tool, ToolResult
 from ..llm.types import ToolDefinition
-from .basic import ADD_TOOL, MULTIPLY_TOOL, REPEAT_TEXT_TOOL, SUBTRACT_TOOL
+from .basic import (
+    ADD_TOOL, MULTIPLY_TOOL, REPEAT_TEXT_LV3_TOOL, REPEAT_TEXT_LV4_TOOL, REPEAT_TEXT_TOOL, SUBTRACT_TOOL,
+)
 
 
 LOAD_TOOLS_NAME = "load_tools"
@@ -102,7 +104,11 @@ def get_tool_registry() -> ToolRegistry:
         input_schema=LoadToolsInput,
         input_prepare=prepare_names,
         call=registry.load_tools,
+        permission_level="Lv1",
     ))
-    for tool in (ADD_TOOL, SUBTRACT_TOOL, MULTIPLY_TOOL, REPEAT_TEXT_TOOL):
+    for tool in (
+        ADD_TOOL, SUBTRACT_TOOL, MULTIPLY_TOOL,
+        REPEAT_TEXT_TOOL, REPEAT_TEXT_LV3_TOOL, REPEAT_TEXT_LV4_TOOL,
+    ):
         registry.register(tool)
     return registry
