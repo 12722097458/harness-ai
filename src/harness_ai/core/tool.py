@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from ..llm.types import ToolDefinition
+from .hook import PreResult
 
 
 class StrictToolInput(BaseModel):
@@ -19,6 +20,7 @@ class ToolResult:
     code: str | None = None
     loaded_tools: tuple[str, ...] = ()
     executed_arguments: dict[str, Any] | None = None
+    pre: PreResult | None = None
 
     def for_model(self) -> str:
         if self.code:

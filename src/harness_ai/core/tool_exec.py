@@ -6,7 +6,9 @@ from pydantic import ValidationError
 
 from ..llm.types import ToolCall
 from ..observability.logging import get_logger
+from ..permission.rules import PRE_HOOKS
 from ..tools.registry import ToolRegistry
+from .hook import PreHook, PreToolUseInput, run_pre
 from .tool import ToolResult
 
 
@@ -14,8 +16,9 @@ logger = get_logger(__name__)
 
 
 class ToolDispatcher:
-    def __init__(self, registry: ToolRegistry) -> None:
+    def __init__(self, registry: ToolRegistry, pre_hooks: tuple[PreHook, ...] = PRE_HOOKS) -> None:
         self.registry = registry
+        self.pre_hooks = pre_hooks
 
     def dispatch(self, call: ToolCall, visible: set[str]) -> ToolResult:
         tool = self.registry.get(call.name)
@@ -43,6 +46,16 @@ class ToolDispatcher:
             logger.warning("tool_prepare_failed name=%s error=%s", call.name, type(exc).__name__)
             return ToolResult("参数预处理失败，工具未执行。", code="TOOL_PREPARE_FAILED")
 
+        pre = run_pre(PreToolUseInput(tool.name, prepared), self.pre_hooks)
+        if pre.decision != "allow":
+            if pre.decision == "deny":
+                code = "TOOL_PERMISSION_DENIED"
+                reason = pre.reason
+            else:
+                code = "TOOL_APPROVAL_REQUIRED"
+                reason = pre.reason + "当前版本尚未开放审批。"
+            return ToolResult(f"{reason}工具未执行，请说明原因并停止重试。", code=code, pre=pre)
+
         logger.info("tool_call name=%s arguments=%s", tool.name, arguments)
         try:
             value = tool.execute_sync(arguments)
@@ -50,4 +63,4 @@ class ToolDispatcher:
         except Exception as exc:
             logger.warning("tool_execution_failed name=%s error=%s", call.name, type(exc).__name__)
             result = ToolResult("工具执行失败，请检查参数或说明失败原因。", code="TOOL_EXECUTION_FAILED")
-        return replace(result, executed_arguments=arguments)
+        return replace(result, executed_arguments=arguments, pre=pre)

@@ -102,6 +102,7 @@ class ModelTrace:
             "call_id": call.id,
             "name": call.name,
             "arguments": call.arguments,
+            "pre": asdict(result.pre) if result.pre is not None else None,
             "executed_arguments": result.executed_arguments,
             "code": result.code,
             "result": result.content,
