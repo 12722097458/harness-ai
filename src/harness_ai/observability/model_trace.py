@@ -64,7 +64,7 @@ class ModelTrace:
         self.request_file = self._write(f"step_{self.number:02}_request.json", body)
 
     def raw_response(self, raw: bytes) -> None:
-        self.raw_response_file = self._write(f"step_{self.number:02}_raw_response.json", raw)
+        self.raw_response_file = self._write(f"raw/step_{self.number:02}_raw_response.json", raw)
 
     def observe(self, payload: dict) -> None:
         # 即使供应商只返回用量、没有可用文本，仍然保留这次消耗。
