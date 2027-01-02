@@ -6,17 +6,7 @@
 
 当前支持三种模型协议入口：`openai_chat`、`openai_responses` 和 `anthropic`。
 
-第 1 课只解决一个问题。如何用同一个 Python 接口调用 OpenAI 和 Anthropic。
-
-当前范围：
-
-- OpenAI Chat Completions 兼容接口
-- Anthropic Messages API
-- 统一的 `ModelClient` 接口
-- 普通文本回复
-- 基础错误处理
-
-暂不包含 Agent Loop、Tool、权限、上下文压缩和多 Agent。
+目前已完成[第 11 课 · Pre Hook 与权限判断](lessons/11-PreHook与权限判断.md)。下一课是第 11.5 课，学习给工具声明默认权限等级。人工审批、自动模式和目标模式都在后续计划中。
 
 ## 配置
 
@@ -132,7 +122,7 @@ $env:DEEPSEEK_API_KEY = "你的 Key"
 http://127.0.0.1:8000
 ```
 
-当前页面只发送当前输入，页面中的历史只用于展示，不会再次发送给模型。此阶段还没有 Session、Tool、WebSocket、流式输出和持久化。
+页面只提交本次输入和预算，后端从当前 Session 读取历史消息。展开「模型追踪」可以查看工具请求和权限判断。当前版本遇到 `ask` 会停止这次工具调用并报告需要确认。
 
 运行时日志默认输出到终端。可以通过 `HARNESS_LOG_LEVEL` 设置日志级别。
 
