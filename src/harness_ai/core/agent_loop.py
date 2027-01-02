@@ -7,6 +7,7 @@ from ..observability.logging import get_logger
 from ..tools.registry import ToolRegistry
 from .context.token_estimation import ContextBudget, plan_context
 from .tool import Tool
+from .tool_exec import ToolDispatcher
 
 
 CONTINUE_STOP_REASONS = {"length", "max_tokens"}
@@ -42,25 +43,26 @@ class AgentLoop:
         loaded_tool_names: Sequence[str] = (),
     ) -> AgentRun:
         history = list(messages)
-        active_tools = list(tools)
+        dispatcher = ToolDispatcher(registry if registry is not None else ToolRegistry(tools))
         loaded_names: list[str] = []
-        loaded_this_run: list[str] = []
-        if registry is not None:
+        if registry:
             loaded, _ = registry.resolve_names(loaded_tool_names)
-            loaded_names = list(loaded)
-            active_tools = list(registry.resident())
-            active_tools.extend(
-                tool for tool in registry.all() if tool.name in loaded and tool.name not in {item.name for item in active_tools}
-            )
-            history.insert(0, Message(role="system", content=registry.instructions(loaded_names)))
+            loaded_names.extend(loaded)
+        loaded_this_run: list[str] = []
         last_response: ModelResponse | None = None
         last_text_response: ModelResponse | None = None
         last_budget: ContextBudget | None = None
         used_tools: list[str] = []
         self._logger.info("agent_start messages=%s max_steps=%s", len(history), max_steps)
         for step in range(1, max_steps + 1):
+            active_tools = registry.visible_tools(loaded_names) if registry else tools
+            visible = {tool.name for tool in active_tools}
+            request_messages = history
+            if registry:
+                system = Message(role="system", content=registry.instructions(loaded_names))
+                request_messages = [system, *history]
             budget = plan_context(
-                history,
+                request_messages,
                 requested_output_tokens=max_tokens,
                 context_window=context_window,
             )
@@ -73,7 +75,7 @@ class AgentLoop:
                 budget.clamped,
             )
             response = self._client.complete(
-                history,
+                request_messages,
                 max_tokens=budget.output_tokens,
                 tools=[tool.definition() for tool in active_tools],
             )
@@ -84,11 +86,20 @@ class AgentLoop:
             if response.stop_reason not in CONTINUE_STOP_REASONS:
                 if response.tool_calls:
                     for tool_call in response.tool_calls:
-                        tool = next((item for item in active_tools if item.name == tool_call.name), None)
-                        if tool is None:
-                            raise RuntimeError(f"unknown tool: {tool_call.name}")
-                        used_tools.append(tool.name)
-                        self._logger.info("tool_call name=%s arguments=%s", tool.name, tool_call.arguments)
+                        result = dispatcher.dispatch(tool_call, visible)
+                        if result.executed_arguments is not None:
+                            used_tools.append(tool_call.name)
+                        fresh = [name for name in result.loaded_tools if name not in loaded_names]
+                        if fresh:
+                            loaded_names.extend(fresh)
+                            loaded_this_run.extend(fresh)
+                            self._logger.info("tool_load loaded=%s", fresh)
+                        if trace := getattr(self._client, "trace", None):
+                            trace.record_tool(tool_call, result)
+                        self._logger.info(
+                            "tool_result name=%s status=%s result=%s",
+                            tool_call.name, result.code or "ok", result.content,
+                        )
                         history.append(Message(
                             role="assistant",
                             content="",
@@ -96,39 +107,9 @@ class AgentLoop:
                             tool_name=tool_call.name,
                             tool_arguments=tool_call.arguments,
                         ))
-                        if registry is not None and tool.name == "load_tools":
-                            requested = tool_call.arguments.get("names", [])
-                            if not isinstance(requested, list) or not all(isinstance(name, str) for name in requested):
-                                result = "加载失败：names 必须是字符串数组"
-                            else:
-                                names, unknown = registry.resolve_names(requested)
-                                fresh = [name for name in names if name not in loaded_names]
-                                loaded_names.extend(fresh)
-                                loaded_this_run.extend(fresh)
-                                active_tools.extend(
-                                    tool for tool in registry.all()
-                                    if tool.name in fresh and tool.name not in {item.name for item in active_tools}
-                                )
-                                result_parts = []
-                                if fresh:
-                                    result_parts.append(f"已加载工具：{', '.join(fresh)}。下一轮可以调用。")
-                                if unknown:
-                                    result_parts.append(f"不存在的工具：{', '.join(unknown)}。")
-                                if not result_parts:
-                                    result_parts.append("没有新工具被加载。")
-                                result = " ".join(result_parts)
-                                self._logger.info(
-                                    "tool_load requested=%s loaded=%s unknown=%s",
-                                    requested,
-                                    fresh,
-                                    unknown,
-                                )
-                        else:
-                            result = tool.execute_sync(tool_call.arguments)
-                        self._logger.info("tool_result name=%s result=%s", tool.name, result)
                         history.append(Message(
                             role="tool",
-                            content=str(result),
+                            content=result.for_model(),
                             tool_call_id=tool_call.id,
                         ))
                     continue

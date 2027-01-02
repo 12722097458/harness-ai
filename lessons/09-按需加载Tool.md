@@ -123,6 +123,6 @@ steps=3
 - 没有按会话模式过滤
 - 没有权限审批
 - 没有压缩时回收已加载工具
-- `load_tools` 仍然是 AgentLoop 中的特殊内置流程
+- 第 9 课的 `load_tools` 在 AgentLoop 中有专用分支，[第 10 课](10-ToolDispatcher.md) 将它移入统一分发流程
 
 下一课继续解决参数校验，防止模型传入错误参数后直接执行 Python 函数。

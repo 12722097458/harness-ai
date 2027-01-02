@@ -20,9 +20,15 @@ function showTrace(trace) {
   for (const step of trace.steps) {
     const row = document.createElement('div');
     const u = step.usage;
+    const dispatches = (step.dispatches || []).map(item => [
+      `模型参数 ${JSON.stringify(item.arguments)}`,
+      item.executed_arguments == null ? '未执行' : `执行参数 ${JSON.stringify(item.executed_arguments)}`,
+      `${item.name} · ${item.code || '成功'} · ${item.result}`,
+    ].join('\n'));
     row.textContent = [
       `第 ${step.step} 步 · ${step.requested_tools.join(', ') || '文本回复'} · ${step.elapsed_ms} ms`,
       `可见工具 ${step.visible_tools.join(', ') || '无'}`,
+      ...dispatches,
       `实际输入 ${u.input_tokens ?? '未知'} · 输出 ${u.output_tokens ?? '未知'} · 其中推理 ${u.reasoning_tokens ?? '未提供'} · ${cache(u.cached_tokens)}`,
       `推理摘要 ${step.reasoning_summary || '未提供'}`,
       step.raw_request_file && `原始请求体 ${step.raw_request_file}`,

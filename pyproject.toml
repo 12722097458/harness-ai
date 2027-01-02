@@ -9,6 +9,7 @@ description = "Step-by-step AI harness learning project"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.110",
+    "pydantic>=2,<3",
     "uvicorn>=0.30",
 ]
 

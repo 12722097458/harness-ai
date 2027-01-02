@@ -5,7 +5,8 @@ from dataclasses import asdict
 from time import perf_counter
 from uuid import uuid4
 
-from ..llm.types import ModelResponse, Usage
+from ..core.tool import ToolResult
+from ..llm.types import ModelResponse, ToolCall, Usage
 from ..llm.usage import parse_usage
 from ..state.paths import PROJECT_ROOT, trace_dir
 from .logging import get_logger
@@ -94,6 +95,17 @@ class ModelTrace:
         }
         step["response_file"] = self._write(f"step_{self.number:02}_response.json", {**step, **output})
         self.steps.append(step)
+        self._write("summary.json", self.report())
+
+    def record_tool(self, call: ToolCall, result: ToolResult) -> None:
+        self.steps[-1].setdefault("dispatches", []).append({
+            "call_id": call.id,
+            "name": call.name,
+            "arguments": call.arguments,
+            "executed_arguments": result.executed_arguments,
+            "code": result.code,
+            "result": result.content,
+        })
         self._write("summary.json", self.report())
 
     def report(self) -> dict:
